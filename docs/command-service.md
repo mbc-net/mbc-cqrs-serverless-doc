@@ -353,7 +353,7 @@ const item = await this.commandService.publishPartialUpdate(catCommand, {
 await this.commandService.reSyncData();
 ```
 
-### {{*async* `getItem(key: DetailKey): Promise<CommandModel | null>`}}
+### {{*async* `getItem(key: DetailKey, options?: { consistentRead?: boolean }): Promise<CommandModel | null>`}}
 
 {{Retrieves a command item by its primary key. If the sort key does not include the version separator (`@`, e.g. `CAT#cat001@2`), it automatically calls `getLatestItem` to get the latest version. Returns `null` when no matching item is found.}}
 
@@ -371,9 +371,23 @@ const latestCommand = await this.commandService.getItem({
   pk: "CAT#tenant1",
   sk: "CAT#cat001",
 });
+
+// {{Strongly consistent read of the latest version}}
+const freshCommand = await this.commandService.getItem(
+  { pk: "CAT#tenant1", sk: "CAT#cat001" },
+  { consistentRead: true },
+);
 ```
 
-### {{*async* `getLatestItem(key: DetailKey): Promise<CommandModel | null>`}}
+#### {{Read consistency}} {#read-consistency}
+
+{{Both `getItem` and `getLatestItem` accept `options?: { consistentRead?: boolean }`. Set `consistentRead: true` for strongly consistent reads. With a versionless sort key, the option applies to the initial data-table read and to every command-table read used to find the latest version. Omitting the option retains eventually consistent reads.}}
+
+:::warning
+{{Before [version 1.8.3](/docs/changelog#v183), `getItem` dropped `consistentRead` when the sort key had no version suffix, so the latest-version lookup used eventually consistent reads. Upgrade to 1.8.3 or later if you re-read a command right after writing it. Strongly consistent reads consume twice the read capacity (RCU) of eventually consistent reads.}}
+:::
+
+### {{*async* `getLatestItem(key: DetailKey, options?: { consistentRead?: boolean }): Promise<CommandModel | null>`}}
 
 {{Retrieves the latest version of a command item by its primary key. This method uses a lookup algorithm that starts from the data table's version and searches up/down to find the most recent command version. Returns `null` when no matching item is found.}}
 
@@ -389,6 +403,8 @@ if (latestCommand) {
   console.log(`Latest version: ${latestCommand.version}`);
 }
 ```
+
+{{Pass `{ consistentRead: true }` as the second argument to use strongly consistent reads for every lookup. See [Read consistency](#read-consistency).}}
 
 ### {{*async* `getNextCommand(currentKey: DetailKey): Promise<CommandModel | undefined>`}}
 

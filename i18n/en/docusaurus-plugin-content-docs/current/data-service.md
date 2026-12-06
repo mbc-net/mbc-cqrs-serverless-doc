@@ -25,7 +25,7 @@ Before using the DataService, you need to set up the CommandModule as described 
 
 ## Methods {#methods}
 
-### *async* `getItem(key: DetailKey): Promise<DataModel | undefined>`
+### *async* `getItem(key: DetailKey, options?: { consistentRead?: boolean }): Promise<DataModel | undefined>`
 
 The `getItem` method returns a set of attributes for the item with the given detail/primary key. If there is no matching item, `getItem` returns `undefined`.
 
@@ -49,6 +49,16 @@ export class CatService {
   }
 }
 ```
+
+Pass `{ consistentRead: true }` as the second argument for a strongly consistent read of the data table. Omitting the option retains eventually consistent reads. Strong consistency does not wait for asynchronous command-to-data synchronization.
+
+```ts
+const item = await this.dataService.getItem({ pk, sk }, { consistentRead: true });
+```
+
+:::warning
+The `options` parameter was added in [version 1.8.3](/docs/changelog#v183). Strongly consistent reads consume twice the read capacity (RCU) of eventually consistent reads.
+:::
 
 ### *async* `listItemsByPk(pk: string, opts?: ListItemsOptions): Promise<DataListEntity>`
 

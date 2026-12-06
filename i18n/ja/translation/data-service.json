@@ -12,6 +12,7 @@
   "Before using the DataService, you need to set up the CommandModule as described in [the CommandService section](/docs/command-service).": "DataServiceを使用する前に、[CommandServiceセクション](/docs/command-service)で説明されているようにCommandModuleをセットアップする必要があります。",
   "Methods": "メソッド",
   "*async* `getItem(key: DetailKey): Promise<DataModel | undefined>`": "*async* `getItem(key: DetailKey): Promise<DataModel | undefined>`",
+  "*async* `getItem(key: DetailKey, options?: { consistentRead?: boolean }): Promise<DataModel | undefined>`": "*async* `getItem(key: DetailKey, options?: { consistentRead?: boolean }): Promise<DataModel | undefined>`",
   "The `getItem` method returns a set of attributes for the item with the given detail/primary key. If there is no matching item, `getItem` returns `undefined`.": "`getItem`メソッドは、指定された詳細キー/主キーを持つアイテムの属性セットを返します。一致するアイテムがない場合、`getItem`は`undefined`を返します。",
   "Example:": "例：",
   "*async* `listItemsByPk(pk: string, opts?: ListItemsOptions): Promise<DataListEntity>`": "*async* `listItemsByPk(pk: string, opts?: ListItemsOptions): Promise<DataListEntity>`",
@@ -102,5 +103,7 @@
   "Serialization Helpers": "シリアライズヘルパー",
   "Converting DynamoDB structures to API response format": "DynamoDB構造をAPIレスポンス形式に変換",
   "Data Sync Handler Examples": "データ同期ハンドラー例",
-  "Using DataService.publish() in sync handlers": "同期ハンドラーでのDataService.publish()の使用"
+  "Using DataService.publish() in sync handlers": "同期ハンドラーでのDataService.publish()の使用",
+  "Pass `{ consistentRead: true }` as the second argument for a strongly consistent read of the data table. Omitting the option retains eventually consistent reads. Strong consistency does not wait for asynchronous command-to-data synchronization.": "データテーブルを強い整合性で読み込むには、第2引数に `{ consistentRead: true }` を渡します。オプションを省略すると、従来どおり結果整合性のある読み込みになります。強い整合性は、コマンドからデータへの非同期同期の完了を待つものではありません。",
+  "The `options` parameter was added in [version 1.8.3](/docs/changelog#v183). Strongly consistent reads consume twice the read capacity (RCU) of eventually consistent reads.": "`options` パラメータは[バージョン 1.8.3](/docs/changelog#v183) で追加されました。強い整合性のある読み込みは、結果整合性のある読み込みの2倍の読み込みキャパシティ（RCU）を消費します。"
 }
