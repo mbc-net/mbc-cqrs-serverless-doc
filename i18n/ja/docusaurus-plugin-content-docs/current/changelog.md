@@ -18,6 +18,16 @@ MBC CQRS Serverlessのすべての注目すべき変更がここに記録され�
 
 ## 安定版リリース (1.x) {#stable-releases}
 
+## [1.8.3](https://github.com/mbc-net/mbc-cqrs-serverless/releases/tag/v1.8.3) (2026-12-06) {#v183}
+
+### バグ修正
+
+- **core:** バージョンなしのソートキーを指定した `CommandService.getItem` と `getLatestItem` で、`consistentRead` が初回のデータテーブル読み込みとすべてのコマンドバージョン検索に引き継がれるように修正しました。`DataService.getItem` も同じ読み込みオプションを受け付けるようになりました。オプションを指定しない呼び出しは従来どおり結果整合性のある読み込みです。 ([詳細を見る](/docs/command-service#read-consistency)) ([PR #531](https://github.com/mbc-net/mbc-cqrs-serverless/pull/531))
+
+### 依存関係
+
+- `cross-spawn` を 7.1.2 および 6.0.10 に更新 ([PR #532](https://github.com/mbc-net/mbc-cqrs-serverless/pull/532))
+
 ## [1.8.2](https://github.com/mbc-net/mbc-cqrs-serverless/releases/tag/v1.8.2) (2026-11-25) {#v182}
 
 ### 新機能

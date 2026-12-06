@@ -25,7 +25,7 @@ DataServiceを使用する前に、[CommandServiceセクション](/docs/command
 
 ## メソッド {#methods}
 
-### *async* `getItem(key: DetailKey): Promise<DataModel | undefined>`
+### *async* `getItem(key: DetailKey, options?: { consistentRead?: boolean }): Promise<DataModel | undefined>`
 
 `getItem`メソッドは、指定された詳細キー/主キーを持つアイテムの属性セットを返します。一致するアイテムがない場合、`getItem`は`undefined`を返します。
 
@@ -49,6 +49,16 @@ export class CatService {
   }
 }
 ```
+
+データテーブルを強い整合性で読み込むには、第2引数に `{ consistentRead: true }` を渡します。オプションを省略すると、従来どおり結果整合性のある読み込みになります。強い整合性は、コマンドからデータへの非同期同期の完了を待つものではありません。
+
+```ts
+const item = await this.dataService.getItem({ pk, sk }, { consistentRead: true });
+```
+
+:::warning
+`options` パラメータは[バージョン 1.8.3](/docs/changelog#v183) で追加されました。強い整合性のある読み込みは、結果整合性のある読み込みの2倍の読み込みキャパシティ（RCU）を消費します。
+:::
 
 ### *async* `listItemsByPk(pk: string, opts?: ListItemsOptions): Promise<DataListEntity>`
 

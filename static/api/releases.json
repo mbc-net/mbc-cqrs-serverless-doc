@@ -1,19 +1,27 @@
 {
   "latest": {
-    "version": "1.8.2",
-    "date": "2026-11-25",
-    "url": "https://github.com/mbc-net/mbc-cqrs-serverless/releases/tag/v1.8.2",
+    "version": "1.8.3",
+    "date": "2026-12-06",
+    "url": "https://github.com/mbc-net/mbc-cqrs-serverless/releases/tag/v1.8.3",
     "breakingChanges": [],
-    "features": [
-      "Add opt-in explicit tenant selection through `EXPLICIT_TENANT_SELECTION_CODES`. `getUserContext()` and `RolesGuard` consistently select an authorized header tenant before the JWT home tenant, isolate the selected tenant's direct roles and groups, and retain `system_admin` authority. The default is empty (disabled)."
-    ],
+    "features": [],
     "bugFixes": [
-      "Reject unauthorized wildcard selections, literal wildcard headers while the opt-in is enabled, and no-home empty or whitespace headers instead of resolving an unintended tenant. `COMMON_TENANT_CODES` and `CROSS_TENANT_ROLES` defaults remain unchanged.",
-      "Await the CLI generation runner, isolate child-process tests, correct the JSONStream type alias and picomatch lock entry, and exclude raw EJS assets from coverage while keeping schematic implementation coverage."
+      "Preserve `consistentRead` through `CommandService.getItem` with a versionless sort key and `getLatestItem`, including every command-version lookup and the initial data-table read. `DataService.getItem` now accepts the same optional read options. Calls without options retain eventually consistent reads."
     ],
     "security": []
   },
   "recent": [
+    {
+      "version": "1.8.3",
+      "date": "2026-12-06",
+      "url": "https://github.com/mbc-net/mbc-cqrs-serverless/releases/tag/v1.8.3",
+      "breakingChanges": [],
+      "features": [],
+      "bugFixes": [
+        "Preserve `consistentRead` through `CommandService.getItem` with a versionless sort key and `getLatestItem`, including every command-version lookup and the initial data-table read. `DataService.getItem` now accepts the same optional read options. Calls without options retain eventually consistent reads."
+      ],
+      "security": []
+    },
     {
       "version": "1.8.2",
       "date": "2026-11-25",
@@ -66,20 +74,7 @@
         "A setting update that omits `settingValue` no longer clears the setting's attributes, one that omits `name` keeps the name, and a master data update that omits `seq` keeps it"
       ],
       "security": []
-    },
-    {
-      "version": "1.7.0",
-      "date": "2026-11-09",
-      "url": "https://github.com/mbc-net/mbc-cqrs-serverless/releases/tag/v1.7.0",
-      "breakingChanges": [],
-      "features": [
-        "Add the protected `CommandService.getCommandAdmissionConditions` hook for atomic command admission. A `CommandService` subclass can return DynamoDB `ConditionCheck` entries, which are committed with the initial command write in a single `TransactWriteItems` request. A command is then accepted only if, for example, a maintenance gate is still open at the generation the request observed, which closes the race between a preflight gate check and a gate that closes in the meantime. The default returns no checks and keeps the plain `PutItem` path, so existing apps behave as before",
-        "Add `CommandAdmissionRejectedException` (HTTP 409) for a failed admission check and `CommandAdmissionContentionException` (HTTP 503) for a transaction cancelled by `TransactionConflict`. A version conflict on the command write is still reported as `ConditionalCheckFailedException` (409), and any other cancellation is rethrown as the original `TransactionCanceledException` (500). Core does not retry",
-        "The infrastructure template now grants `dynamodb:ConditionCheckItem` on the stack-prefixed DynamoDB tables, which the admission transaction needs on witness tables"
-      ],
-      "bugFixes": [],
-      "security": []
     }
   ],
-  "generated": "2026-11-25T07:19:32.850Z"
+  "generated": "2026-12-06T13:55:50.510Z"
 }

@@ -353,7 +353,7 @@ const item = await this.commandService.publishPartialUpdate(catCommand, {
 await this.commandService.reSyncData();
 ```
 
-### *async* `getItem(key: DetailKey): Promise<CommandModel | null>`
+### *async* `getItem(key: DetailKey, options?: { consistentRead?: boolean }): Promise<CommandModel | null>`
 
 プライマリキーでコマンドアイテムを取得します。ソートキーにバージョン区切り文字（`@`、例：`CAT#cat001@2`）が含まれていない場合、自動的に`getLatestItem`を呼び出して最新バージョンを取得します。アイテムが見つからない場合は`null`を返します。
 
@@ -371,9 +371,23 @@ const latestCommand = await this.commandService.getItem({
   pk: "CAT#tenant1",
   sk: "CAT#cat001",
 });
+
+// 最新バージョンを強い整合性で読み込む
+const freshCommand = await this.commandService.getItem(
+  { pk: "CAT#tenant1", sk: "CAT#cat001" },
+  { consistentRead: true },
+);
 ```
 
-### *async* `getLatestItem(key: DetailKey): Promise<CommandModel | null>`
+#### 読み込みの整合性 {#read-consistency}
+
+`getItem` と `getLatestItem` はどちらも `options?: { consistentRead?: boolean }` を受け付けます。強い整合性のある読み込みには `consistentRead: true` を指定します。バージョンなしのソートキーでは、このオプションは初回のデータテーブル読み込みと、最新バージョンを探すためのすべてのコマンドテーブル読み込みに適用されます。オプションを省略すると、従来どおり結果整合性のある読み込みになります。
+
+:::warning
+[バージョン 1.8.3](/docs/changelog#v183) より前は、ソートキーにバージョンサフィックスがない場合に `getItem` が `consistentRead` を無視していたため、最新バージョンの検索が結果整合性のある読み込みになっていました。コマンドの書き込み直後に再読み込みする場合は 1.8.3 以降にアップグレードしてください。強い整合性のある読み込みは、結果整合性のある読み込みの2倍の読み込みキャパシティ（RCU）を消費します。
+:::
+
+### *async* `getLatestItem(key: DetailKey, options?: { consistentRead?: boolean }): Promise<CommandModel | null>`
 
 プライマリキーでコマンドアイテムの最新バージョンを取得します。このメソッドは、データテーブルのバージョンから開始し、最新のコマンドバージョンを見つけるために上下に検索するルックアップアルゴリズムを使用します。アイテムが見つからない場合は`null`を返します。
 
@@ -389,6 +403,8 @@ if (latestCommand) {
   console.log(`Latest version: ${latestCommand.version}`);
 }
 ```
+
+第2引数に `{ consistentRead: true }` を渡すと、すべての検索で強い整合性のある読み込みを使用します。[読み込みの整合性](#read-consistency)を参照してください。
 
 ### *async* `getNextCommand(currentKey: DetailKey): Promise<CommandModel | undefined>`
 
