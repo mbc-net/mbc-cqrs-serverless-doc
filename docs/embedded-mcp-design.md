@@ -43,6 +43,50 @@ flowchart TB
 
 {{If a tool needs data from another API, the receiving API verifies a credential issued for that API and enforces the original caller’s permissions on the tenant, project and target record. Use a delegated credential limited to that operation. If delegation is unavailable, expose the tool only on the API that owns the data. A shared administrator credential would give callers the service account’s privileges.}}
 
+## {{Shared access-token contract for MCP and REST}} {#access-token-contract}
+
+{{In the first phase, a protected endpoint registers a provider for its existing authentication mechanism and declares its expected audience. The provider maps the verified caller to the same type for MCP and REST. Each endpoint keeps its own authorization policy.}}
+
+```typescript
+export interface AccessTokenPrincipal {
+  id: string
+  audiences: readonly string[]
+  scopes: readonly string[]
+  tenantCode: string | null
+  projectCode: string | null
+}
+
+export interface AccessTokenPrincipalProvider {
+  getPrincipal(request: Request): Promise<AccessTokenPrincipal | null>
+}
+```
+
+{{The provider reads only the result of the configured verifier for this request. For a JWT access token, the verifier checks its signature, trusted issuer, validity period and token type. For a personal access token (PAT) issued as an opaque string, the verifier reads the issuer’s token record. Map the verified subject to an application user ID and preserve the granted audiences, scopes and tenant or project restrictions. A null restriction represents an explicitly unrestricted dimension of the credential. Reject an incomplete or ambiguous verification result.}}
+
+{{Apply the audience check on every route that accepts these PATs, including existing REST routes. Middleware may verify the credential and retain the result privately. After NestJS resolves the route, a shared authentication guard reads its server-owned audience and legacy PAT settings and applies the checks below. Only after admission may it attach authenticated principal information or populate compatibility claims for downstream guards. Register this guard before any guard that consumes that identity. A rejection ends authentication with HTTP 401. A verifier outage returns HTTP 503.}}
+
+| {{Verified PAT record}} | {{Decision before route authorization}} |
+| --- | --- |
+| {{Record with an audience grant}} | {{Continue only if the route declares an audience and that exact value is in the stored grant. Otherwise return 401, including on legacy REST routes.}} |
+| {{Verified pre-migration record without an audience}} | {{Continue only on existing REST routes explicitly marked `allowLegacyPat`, with their existing method, scope and membership checks. Every MCP endpoint rejects this record with 401.}} |
+| {{Malformed or unrecognized record}} | {{Return 401, including when a new-format grant is missing or empty. A failed check ends authentication without falling back to the legacy or JWT path.}} |
+
+{{The application grants an operation only within both the credential’s limits and the caller’s current permissions. For example, a project member whose PAT is restricted to project A cannot use it to read project B, even if they belong to both. An unrestricted tenant or project still requires an application membership check. The query service enforces access to each target record.}}
+
+### {{Token issuance and OAuth support}} {#token-issuance}
+
+{{The pilot uses the application’s existing PAT issuance API and token store with the [audience changes below](#pat). A later, optional framework module would handle PAT issuance, expiry, rotation, revocation and lifecycle auditing. The application decides which audiences, scopes and restrictions each issuer may grant.}}
+
+{{For a future OAuth integration, the existing authorization server would issue access tokens. The MCP endpoint would act as the resource server, publish protected resource metadata and accept access tokens issued for that resource. The internal PAT pilot can ship independently of this flow.}} [{{MCP authorization specification}}](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization)
+
+#### {{Cognito resource binding for MCP}} {#cognito-mcp-audience}
+
+{{For a Cognito integration, the MCP client sends the same canonical resource URI in the `resource` parameter of both the OAuth authorization request and the token request. Use the same URI in the MCP protected resource metadata and endpoint audience configuration. For example, configure the user endpoint with `https://mcp.example.com` and the administration endpoint with `https://admin-mcp.example.com`. At each endpoint, validate the signature, issuer, expiry and `token_use=access`, then require the signed `aud` to match its configured URL exactly. The access policy still checks the caller’s current permissions on that endpoint.}} [{{Cognito resource parameter}}](https://docs.aws.amazon.com/cognito/latest/developerguide/authorization-endpoint.html)
+
+{{If a dedicated MCP route uses an API Gateway JWT authorizer, configure its audience with that resource URL. API Gateway can check `client_id` when `aud` is absent. The MCP verifier must return 401 for a missing or mismatched `aud` even if the gateway accepted the token. A valid app client ID or an ID token cannot satisfy the MCP audience check.}} [{{API Gateway JWT validation}}](https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-jwt-authorizer.html)
+
+{{AWS documents resource binding at the authorization endpoint. Its token endpoint documentation does not list `resource` as a request parameter. Direct interoperability with a standard MCP client is pending the acceptance test below.}} [{{Cognito token endpoint}}](https://docs.aws.amazon.com/cognito/latest/developerguide/token-endpoint.html)
+
 ## {{Module registration}} {#registration}
 
 {{The proposed package `@mbc-cqrs-serverless/mcp` adds a Streamable HTTP endpoint to the running NestJS application. The application opts in by importing a dynamic module and registering the tools it wants to expose.}}
@@ -55,7 +99,9 @@ McpModule.register({
   allowedOrigins: ['https://support.example.com'],
   imports: [KnowledgeModule],
   tools: [SearchKnowledgeTool, GetKnowledgeTool],
-  accessPolicy: SupportAgentMcpAccessPolicy,
+  audience: 'https://mcp.example.com',
+  principalProvider: KnowledgePatPrincipalProvider,
+  accessPolicy: KnowledgeMcpAccessPolicy,
 })
 ```
 
@@ -68,11 +114,12 @@ export interface McpRequestContext {
   requestId: string
   tenantCode: string // {{Taken from the URL after authorization}}
   projectCode: string // {{Taken from the URL after authorization}}
-  principal: { id: string; scopes: string[] } // {{Verified caller}}
+  principal: AccessTokenPrincipal // {{Verified caller}}
 }
 
 export interface McpAccessRequest {
-  request: Request // {{Authenticated HTTP request}}
+  requestId: string
+  principal: AccessTokenPrincipal // {{Verified caller}}
   tenantCode: string
   projectCode: string
   method: string // {{Validated JSON-RPC method, for example tools/call}}
@@ -104,7 +151,7 @@ export interface McpToolDefinition<I = unknown, O = unknown> {
 1. {{**Method.** Accept POST only. Return HTTP 405 for GET and DELETE, which earlier protocol revisions used for streams and sessions.}}
 2. {{**Origin.** The application supplies its permitted browser origins through `allowedOrigins`. A present Origin must match an allowed scheme, host and port. A malformed or unlisted Origin receives HTTP 403. A CLI may omit Origin and goes through the same authentication and authorization.}}
 3. {{**Protocol headers.** Validate the headers described in [Protocol compliance](#protocol-compliance) against the request body. Later steps use only the validated values.}}
-4. {{**Authentication.** The application's authentication middleware verifies the caller on every request. A missing or invalid credential receives HTTP 401.}}
+4. {{**Authentication.** Resolve the principal for this request and verify the endpoint audience as described in the [access-token contract](#access-token-contract). Pass the verified principal to the access policy.}}
 5. {{**Authorization.** The access policy checks the verified identity, token scope, current permissions and the tenant and project named in the URL. A denied request receives HTTP 403. The policy runs for every method, including tool listing and calls.}}
 6. {{**Dispatch.** The module validates the input against the tool's schema and passes the authorized context to the handler separately from the client arguments. The handler passes the context to the query service, which applies it when selecting records.}}
 7. {{**Result.** The module validates the output against the tool's schema, maps handler errors to tool errors and writes the [audit log](#operations).}}
@@ -183,6 +230,31 @@ export interface McpToolDefinition<I = unknown, O = unknown> {
 - {{The scope guard identifies the MCP endpoint by server-owned route metadata, not by the request path. It does not grant access early. It still applies the tenant restriction and the token's project restriction.}}
 - {{The access policy uses the verified PAT identity and current project permissions. It rejects a request without a verified PAT identity. A tool call also requires a registered read tool. REST requests keep the existing method checks.}}
 
+{{Deploy the new record reader and audience checks to every API and running version that accepts the shared PATs before enabling issuance. Mark the existing REST routes that accept legacy PATs. Identify old records using trusted issuance data such as a creation time before the cutover. For MCP access, issue a new token with an explicit grant. Once issuance starts, keep these checks in place for the lifetime of the tokens.}}
+
+{{For the pilot, extend the application’s existing PAT issuance API to authorize the requested audience, scopes and tenant or project restrictions against what the issuer may grant. For a user MCP token, store a versioned grant with `audiences: ['https://mcp.example.com']` alongside the token hash, expiry and restrictions in the same write. Return the credential only after the write succeeds. After cutover, an existing REST issuance request that omits the audience receives a new-format grant for the server-configured REST audience only. Configure that audience on the REST routes that consumed these tokens before cutover and keep their explicit legacy allowance during migration. Reject an explicitly empty audience request with HTTP 400.}}
+
+{{Read the stored grant during the same lookup that verifies the PAT hash, expiry and revocation. Attach its validated audiences and restrictions to the trusted request context. The example helper `readVerifiedPat` reads that result once authentication has admitted the request.}}
+
+```typescript
+class KnowledgePatPrincipalProvider implements AccessTokenPrincipalProvider {
+  async getPrincipal(request: Request): Promise<AccessTokenPrincipal | null> {
+    const pat = readVerifiedPat(request)
+    if (!pat?.audiences?.length) return null
+
+    return {
+      id: pat.userId,
+      audiences: pat.audiences,
+      scopes: pat.scopes,
+      tenantCode: pat.tenantCode,
+      projectCode: pat.projectCode,
+    }
+  }
+}
+```
+
+{{The helper returns explicit nulls for unrestricted fields and propagates verifier outages. The adapter maps the verified result without another token lookup. REST handlers keep their method and permission checks after the shared audience check.}}
+
 ## {{Operations}} {#operations}
 
 | {{Area}} | {{Requirement}} |
@@ -199,11 +271,15 @@ export interface McpToolDefinition<I = unknown, O = unknown> {
 2. {{Verify protocol handling. A request whose `Mcp-Method` or `Mcp-Name` differs from the body returns 400 with `HeaderMismatch`. A request without `MCP-Protocol-Version` or with an unsupported version returns 400. GET and DELETE return 405.}}
 3. {{Add `get_knowledge` and test with two tenants, two projects within one tenant and a draft article. A user who belongs to both projects must only receive articles for the URL they connected to. Verify this for search and direct lookup by ID.}} {{For an unedited published article, verify that both tools pass output validation and return its creation time in `updatedAt`. After an edit, both must return the recorded update time.}}
 4. {{Allow an authenticated client from a configured origin and an authenticated CLI without Origin. Return 403 for an unlisted or malformed Origin before invoking any tool. Verify that omitting Origin with an invalid token still fails authentication.}} {{Against the deployed dedicated HTTP API, send a search with the MCP headers from a browser on a permitted origin different from the API origin. Verify that OPTIONS succeeds, the authenticated POST follows and browser JavaScript can read the search result. Verify that a preflight from an unlisted origin receives no `Access-Control-Allow-Origin` header.}}
-5. {{Give a member of projects A and B a read PAT restricted to A. Listing and search succeed in A and return HTTP 403 in B, including a direct call without a prior list. Also verify that a read PAT cannot perform a REST write or call an unregistered tool.}}
+5. {{Give a member of projects A and B an MCP read PAT restricted to A. Listing and search succeed in A and return 403 in B, including a direct call without a prior list. Reject an unregistered tool. On a REST route with a matching REST audience, verify that a REST read PAT cannot perform a write.}}
 6. {{With more than 20 matches, verify that omitting the limit fetches at most 10 rows and a limit of 1 fetches at most one row from the database. Reject 0, 21 and fractional limits before querying. Test exact and over-limit text lengths, including supplementary Unicode characters, and check the truncation flag and source link.}} {{For empty and whitespace-only queries, assert an input error and zero knowledge database queries. Verify that a padded term yields the same result as its trimmed form and an unmatched valid term yields an empty list.}}
 7. {{Verify each endpoint with user and administrator credentials. The user endpoint lists only user tools and rejects a direct call to an admin tool. The admin endpoint rejects a user on both listing and calling. An authorized administrator can read an in-scope draft. Revoke just the draft-reading permission. The tool must disappear from the next list and a direct call must be denied before the handler runs.}}
 8. {{Where a tool calls another API, verify that the receiving API denies access to a record outside the caller’s scope. Where WAF is enabled, verify that a permitted MCP call succeeds through CloudFront, a request matching a test block rule stops at the edge, and a direct origin request with valid user credentials cannot run a tool.}}
-9. {{After validating the integration, add a registration example to the CLI template for new applications. Command tools that change state would require a separate design covering authorization, user approval and idempotency.}}
+9. {{Use the existing issuance API to issue a user MCP PAT. Reject a requested admin audience when the issuer lacks that grant. With the issued user PAT, verify that `tools/list` succeeds and that admin MCP, a REST route with a REST audience, and a legacy REST route without an audience all return 401. Use the same user with permission to read on each route so that only the audience determines the result. On an audience rejection, verify that no authenticated principal or compatibility claims have been attached and no downstream authorization guard has run.}}
+10. {{With a newly issued REST PAT, verify a permitted read on its matching REST route and HTTP 401 on MCP. Compare its mapped user ID, scopes and tenant or project restrictions with those of an MCP PAT issued to the same user with equivalent permissions. Repeat using the existing issuance request without an audience after cutover. Verify that issuance succeeds, the stored grant contains only the configured REST audience, the existing REST read succeeds, and MCP returns 401. Verify that an explicitly empty audience returns 400 at issuance.}}
+11. {{With a valid pre-migration PAT, verify that the marked REST route still allows a previously permitted read and that MCP and unmarked REST routes return 401. With a new-format PAT whose stored audience grant is missing or empty, verify that even the marked REST route returns 401. A client-supplied principal without a credential returns 401, a verifier outage returns 503, and a matching audience with insufficient permissions returns 403.}}
+12. {{For the Cognito integration, verify that a resource-bound access token succeeds on its intended endpoint. With the same authorized caller, verify HTTP 401 on the other endpoint, for an access token with only a valid `client_id` and no `aud`, and for an ID token. From a standard MCP client, complete the authorization code exchange with the same resource URI in both requests and verify that the resulting token can call `tools/list`. Confirm direct Cognito support only after this exchange succeeds and the signed access token contains the expected `aud`.}}
+13. {{After validating the integration, add a registration example to the CLI template for new applications. Command tools that change state would require a separate design covering authorization, user approval and idempotency.}}
 
 ## {{Related Documentation}} {#related-documentation}
 
