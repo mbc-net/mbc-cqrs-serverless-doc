@@ -207,7 +207,7 @@ const sidebars: SidebarsConfig = {
         type: "doc",
         id: "ai-integration",
       },
-      items: ["mcp-server", "ai-prompts"],
+      items: ["mcp-server", "embedded-mcp-design", "ai-prompts"],
     },
 
     // 14. Troubleshooting - トラブルシューティング
