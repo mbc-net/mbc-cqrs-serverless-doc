@@ -1,8 +1,8 @@
 ---
-description: Proposed NestJS module for exposing selected CQRS queries to MCP clients, with AI Support Agent as the first integration.
+description: Proposed NestJS module for exposing selected CQRS queries to MCP clients.
 ---
 
-# Embedding an MCP server in an MBC application (proposal)
+# Embedding an MCP server in an application (proposal)
 
 :::info Design status
 This proposal uses a provisional package name and API. The first use case is a support engineer looking up a published procedure for one project and citing its source in a response.
@@ -10,13 +10,44 @@ This proposal uses a provisional package name and API. The first use case is a s
 
 This proposal exposes data from a running application to MCP clients. It differs from the [MCP server for development tools](/docs/mcp-server) (`@mbc-cqrs-serverless/mcp-server`), which runs on the developer's machine and provides framework documentation, code generation and project analysis.
 
-The first sections describe what the framework module provides. The [first integration](#first-integration) section describes what the AI Support Agent application implements on top of it.
+The [integration example](#first-integration) shows how a knowledge base application can use the framework module.
+
+## Separate endpoints for users and administrators {#audience-endpoints}
+
+When an application already serves users and administrators through separate APIs, register the shared MCP module separately in each API that needs it. Keep each endpoint behind its existing authentication and network controls. Configure the client with the URL and credentials for the intended audience. A private administration API can remain private.
+
+![Users reach their MCP endpoint through CloudFront, AWS WAF and the HTTP API. Administrators connect through a restricted ingress. Both endpoints enforce access policies.](/img/embedded-mcp-architecture.png)
+
+<details>
+<summary>Detailed flow through the query services</summary>
+
+```mermaid
+flowchart TB
+    user["User's MCP client"]
+    admin["Administrator's MCP client"]
+    subgraph userAPI["User API"]
+        edge["CloudFront + AWS WAF"] --> api["Dedicated HTTP API"]
+        api --> userMcp["User MCP endpoint<br/>Authentication and tool authorization"] --> published["Query service<br/>Published articles in scope"]
+    end
+    subgraph adminAPI["Administration API"]
+        ingress["Restricted admin ingress"] --> adminMcp["Admin MCP endpoint<br/>Authentication and tool authorization"]
+        adminMcp --> drafts["Query service<br/>Published articles and permitted drafts"]
+    end
+    user --> edge
+    admin --> ingress
+```
+
+</details>
+
+In this example, the user endpoint exposes published articles. The administration endpoint also permits reading drafts. Each deployment owns its route, tool registry and access policy, even when both use the same application code. The public gateway must not route requests to the administration endpoint, including through a catch-all route.
+
+If a tool needs data from another API, the receiving API verifies a credential issued for that API and enforces the original caller’s permissions on the tenant, project and target record. Use a delegated credential limited to that operation. If delegation is unavailable, expose the tool only on the API that owns the data. A shared administrator credential would give callers the service account’s privileges.
 
 ## Module registration {#registration}
 
 The proposed package `@mbc-cqrs-serverless/mcp` adds a Streamable HTTP endpoint to the running NestJS application. The application opts in by importing a dynamic module and registering the tools it wants to expose.
 
-In the AI Support Agent example, the application imports the following module in its root module. NestJS resolves the registered tool providers using the services exported by `KnowledgeModule`.
+In this example, the knowledge base application registers the MCP module in its root module. NestJS resolves the tool providers using services exported by `KnowledgeModule`.
 
 ```typescript
 McpModule.register({
@@ -51,6 +82,7 @@ export interface McpAccessRequest {
 export interface McpAccessPolicy {
   // Return the context, or throw UnauthorizedException or ForbiddenException
   authorize(access: McpAccessRequest): Promise<McpRequestContext>
+  canUseTool(tool: McpToolDefinition, context: McpRequestContext): Promise<boolean>
 }
 
 export interface McpToolDefinition<I = unknown, O = unknown> {
@@ -77,6 +109,8 @@ The module processes each request to the MCP endpoint in the following order. A 
 6. **Dispatch.** The module validates the input against the tool's schema and passes the authorized context to the handler separately from the client arguments. The handler passes the context to the query service, which applies it when selecting records.
 7. **Result.** The module validates the output against the tool's schema, maps handler errors to tool errors and writes the [audit log](#operations).
 
+For `tools/list`, apply `canUseTool` to each tool registered on this endpoint and return only the permitted definitions. For `tools/call`, resolve the name in this endpoint’s registry and evaluate the same policy with the caller’s current permissions before dispatch, even for a direct call. Deny by default. The query service also checks access to the requested record. Keep permission-dependent lists out of shared caches. [MCP tool listing and authorization](https://modelcontextprotocol.io/specification/2026-07-28/server/tools#capabilities)
+
 ### Protocol compliance {#protocol-compliance}
 
 The first phase supports MCP revision 2026-07-28 only. This revision has no protocol-level sessions and no GET stream, so every request is an independent POST.
@@ -94,7 +128,7 @@ Supporting clients that only speak revision 2025-11-25 or earlier would require 
 
 When an API Gateway HTTP API has a CORS configuration, API Gateway answers OPTIONS itself and ignores CORS headers returned by the integration. The HTTP API in the CLI infrastructure template allows all origins. A CORS policy implemented in the NestJS application therefore never reaches the browser.
 
-Serve the MCP endpoint from a dedicated HTTP API that integrates with the same Lambda function. Configure its CORS to match `allowedOrigins`:
+For a Lambda deployment, route the dedicated MCP HTTP API to the Lambda function for that audience. Configure its CORS settings to match `allowedOrigins`.
 
 | Setting | Value |
 | --- | --- |
@@ -107,11 +141,17 @@ Preflight requests are answered without credentials. The application still retur
 
 During local development, the global `cors: true` option in the core bootstrap answers preflight requests for all origins. The Origin check in the module still applies to POST requests.
 
+### Protecting the public endpoint with AWS WAF {#aws-waf}
+
+To filter public MCP traffic, associate an AWS WAF web ACL with the CloudFront distribution in front of the HTTP API, as shown in the diagram. Managed rules can block matching requests, and rate-based rules can limit excessive traffic to the MCP route. API Gateway supports a direct web ACL association on REST API stages only. An existing Application Load Balancer can also have a regional web ACL. [AWS WAF supported resources](https://docs.aws.amazon.com/waf/latest/developerguide/how-aws-waf-works-resources.html) · [API Gateway security features](https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-vs-rest.html)
+
+Use a custom origin domain, disable the default `execute-api` endpoint, and require proof that each MCP POST came through the intended distribution. For example, CloudFront can set a secret origin header that the application verifies before dispatch. Forward the caller’s `Authorization`, `Origin`, MCP and CORS preflight headers. Allow POST and OPTIONS and disable caching on the MCP route. Every accepted POST still undergoes user authentication and tool authorization. [CloudFront origin headers](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/add-origin-custom-headers.html)
+
 ### Responses and timeouts {#responses-and-timeouts}
 
 The Lambda adapter buffers the whole response, so Server-Sent Events would not reach the client incrementally. Respond to every request with `Content-Type: application/json`. Set the tool timeout below the 30-second API Gateway integration timeout and return a tool error when it is exceeded.
 
-## First integration {#first-integration}
+## Integration example {#first-integration}
 
 | Tool | Inputs | Result |
 | --- | --- | --- |
@@ -161,7 +201,9 @@ The internal pilot uses a bearer personal access token (PAT) with the `read` sco
 4. Allow an authenticated client from a configured origin and an authenticated CLI without Origin. Return 403 for an unlisted or malformed Origin before invoking any tool. Verify that omitting Origin with an invalid token still fails authentication. Against the deployed dedicated HTTP API, send a search with the MCP headers from a browser on a permitted origin different from the API origin. Verify that OPTIONS succeeds, the authenticated POST follows and browser JavaScript can read the search result. Verify that a preflight from an unlisted origin receives no `Access-Control-Allow-Origin` header.
 5. Give a member of projects A and B a read PAT restricted to A. Listing and search succeed in A and return HTTP 403 in B, including a direct call without a prior list. Also verify that a read PAT cannot perform a REST write or call an unregistered tool.
 6. With more than 20 matches, verify that omitting the limit fetches at most 10 rows and a limit of 1 fetches at most one row from the database. Reject 0, 21 and fractional limits before querying. Test exact and over-limit text lengths, including supplementary Unicode characters, and check the truncation flag and source link. For empty and whitespace-only queries, assert an input error and zero knowledge database queries. Verify that a padded term yields the same result as its trimmed form and an unmatched valid term yields an empty list.
-7. After validating the integration, add a registration example to the CLI template for new applications. Command tools that change state would require a separate design covering authorization, user approval and idempotency.
+7. Verify each endpoint with user and administrator credentials. The user endpoint lists only user tools and rejects a direct call to an admin tool. The admin endpoint rejects a user on both listing and calling. An authorized administrator can read an in-scope draft. Revoke just the draft-reading permission. The tool must disappear from the next list and a direct call must be denied before the handler runs.
+8. Where a tool calls another API, verify that the receiving API denies access to a record outside the caller’s scope. Where WAF is enabled, verify that a permitted MCP call succeeds through CloudFront, a request matching a test block rule stops at the edge, and a direct origin request with valid user credentials cannot run a tool.
+9. After validating the integration, add a registration example to the CLI template for new applications. Command tools that change state would require a separate design covering authorization, user approval and idempotency.
 
 ## Related Documentation {#related-documentation}
 
