@@ -14,7 +14,7 @@ description: {{Proposed NestJS module for exposing selected CQRS queries to MCP 
 
 ## {{Separate endpoints for users and administrators}} {#audience-endpoints}
 
-{{When an application already serves users and administrators through separate APIs, register the shared MCP module separately in each API that needs it. Keep each endpoint behind its existing authentication and network controls. Configure the client with the URL and credentials for the intended audience. A private administration API can remain private.}}
+{{When an application already serves users and administrators through separate APIs, add the shared MCP module to each application that needs it and expose each MCP endpoint through its own API Gateway API, as described below. Keep each endpoint behind its existing authentication and network controls. Configure the client with the URL and credentials for the intended audience. A private administration API can remain private.}}
 
 ![{{Users reach their MCP endpoint through CloudFront, AWS WAF and the HTTP API. Administrators connect through a restricted ingress. Both endpoints enforce access policies.}}](/img/embedded-mcp-architecture.png)
 
@@ -42,6 +42,8 @@ flowchart TB
 {{In this example, the user endpoint exposes published articles. The administration endpoint also permits reading drafts. Each deployment owns its route, tool registry and access policy, even when both use the same application code. The public gateway must not route requests to the administration endpoint, including through a catch-all route.}}
 
 {{Expose each MCP endpoint through its own API Gateway API, separate from the existing REST API, even when both reach the same application code. The MCP API then has its own CORS settings, throttling, AWS WAF rules, custom domain and audience, and the existing REST routes and their clients stay unchanged.}}
+
+{{A separate API alone does not isolate the endpoint when both APIs invoke the same application. The existing REST API forwards every path through its catch-all route (`ANY /{proxy+}`), so it would also reach the MCP path without the MCP API’s CORS, throttling and AWS WAF rules. The module therefore accepts a request only when `requestContext.apiId` in the API Gateway event is listed in `allowedApiIds`. Any other request receives HTTP 404 before authentication. The module refuses to start without this option. Local development lists the API ID that the local emulator reports.}}
 
 {{If a tool needs data from another API, the receiving API verifies a credential issued for that API and enforces the original caller’s permissions on the tenant, project and target record. Use a delegated credential limited to that operation. If delegation is unavailable, expose the tool only on the API that owns the data. A shared administrator credential would give callers the service account’s privileges.}}
 
@@ -73,7 +75,7 @@ export interface AccessTokenPrincipalProvider {
 | --- | --- |
 | {{Record with an audience grant}} | {{Continue only if the route declares an audience and that exact value is in the stored grant. Otherwise return 401, including on legacy REST routes.}} |
 | {{Verified pre-migration record without an audience}} | {{Continue only on existing REST routes explicitly marked `allowLegacyPat`, with their existing method, scope and membership checks. Every MCP endpoint rejects this record with 401.}} |
-| {{Malformed or unrecognized record}} | {{Return 401, including when a new-format grant is missing or empty. A failed check ends authentication without falling back to the legacy or JWT path.}} |
+| {{Malformed or unrecognized record}} | {{Return 401, including when a new-format grant is missing or empty, or when a restriction required by its format version is missing or empty. A failed check ends authentication without falling back to the legacy or JWT path.}} |
 
 {{The application grants an operation only within both the credential’s limits and the caller’s current permissions. For example, a project member whose PAT is restricted to project A cannot use it to read project B, even if they belong to both. An unrestricted tenant or project still requires an application membership check. The query service enforces access to each target record.}}
 
@@ -83,14 +85,18 @@ export interface AccessTokenPrincipalProvider {
 
 | {{Restriction}} | {{Grant field}} | {{Enforced by}} |
 | --- | --- | --- |
-| {{Tenant and project}} | `tenantCode`, `projectCode` | {{The access policy compares the grant with the tenant and project in the URL.}} |
-| {{Scopes}} | `scopes` | {{`canUseTool` requires every scope in the tool’s `requiredScopes`.}} |
-| {{Tools}} | `allowedTools` | {{`canUseTool` hides other tools from `tools/list` and denies them on `tools/call`.}} |
-| {{Data}} | `dataScope` | {{The query service adds the filters to the record query.}} |
+| {{Tenant and project}} | `tenantCode`, `projectCode` | {{The module compares the grant with the tenant and project in the URL.}} |
+| {{Scopes}} | `scopes` | {{The module requires every scope in the tool’s `requiredScopes`.}} |
+| {{Tools}} | `allowedTools` | {{The module hides other tools from `tools/list` and denies them on `tools/call`.}} |
+| {{Data}} | `dataScope` | {{The module checks the keys against the tool’s `dataScopeKeys`, and the query service adds the filters to the record query.}} |
 
-{{The application defines the data scope keys and values for each tool, for example `{ categoryIds: ['faq', 'billing'] }` to limit a token to two article categories. The module passes the data scope to the handler in the request context. The query service applies it as database conditions together with the tenant, project and publication filters. A record outside the data scope returns the same tool error as a missing record. A tool that receives a data scope key it does not support denies the request instead of ignoring the key.}}
+{{The application defines the data scope keys and values, for example `{ categoryIds: ['faq', 'billing'] }` to limit a token to two article categories. Each tool declares the keys it applies in `dataScopeKeys`. If the token’s data scope contains a key that the tool does not declare, the module hides the tool from `tools/list` and denies a call with HTTP 403, so a tool never runs with a restriction it would ignore. The module passes the data scope to the handler in the request context. The query service applies it as database conditions together with the tenant, project and publication filters. A record outside the data scope returns the same tool error as a missing record.}}
 
-{{A null `allowedTools` or `dataScope` means that the token is not narrowed on that dimension. The caller’s current access still applies. Issuance rejects an explicitly empty list with HTTP 400, because an empty list could be read as either no restriction or no access.}}
+{{Only an explicit null means that the token is not narrowed on that dimension. The caller’s current access still applies. The verifier treats a stored grant as malformed and returns 401 if `allowedTools` or `dataScope` is missing, is an empty list or object, or has a data scope key with an empty list of values. Treating these as unrestricted would fail open, for example when a query builder drops an empty `IN ()` condition. Issuance rejects the same values with HTTP 400. The grant format version defines which fields a record must contain. Before enabling this version, either rewrite each pilot MCP grant with explicit null values or revoke it and issue a new token.}}
+
+{{`allowedTools` names tools in the registry of the token’s audience. Issuance rejects a grant that sets `allowedTools` together with more than one audience with HTTP 400.}}
+
+{{Narrowing applies to MCP endpoints only. REST guards do not read `allowedTools` or `dataScope`. The shared authentication guard therefore returns 401 on a REST route for a token in which either field is not null. Issuance rejects narrowing on a grant that includes a REST audience with HTTP 400.}}
 
 ### {{Token issuance and OAuth support}} {#token-issuance}
 
@@ -98,11 +104,20 @@ export interface AccessTokenPrincipalProvider {
 
 #### {{Self-service issuance}} {#self-service-issuance}
 
-{{Users issue, list and revoke their own tokens. Issuance checks each requested value against what the user can access at that moment. The tenant and project must be ones the user belongs to. Each tool must be one the user can currently use, and each data scope value must be within the user’s current data access. A request that exceeds the user’s access receives HTTP 403. The issuance API does not narrow it silently.}}
+{{Users issue, list and revoke their own tokens. A self-issued token must name one tenant and one project, so `tenantCode` and `projectCode` are never null. Issuance checks each requested value against what the user can access in that project at that moment. The user must belong to the tenant and project, even with a cross-tenant role such as `system_admin`. Each tool must be one the user can currently use, and each data scope value must be within the user’s current data access. The issuance API does not narrow a request silently.}}
+
+{{The application reads the user’s current data access, such as the categories the user may read, from the same permission source at issuance and on every request. The query service checks that access on every request independently of the token. The token can only narrow it further.}}
+
+| {{Issuance request}} | {{Response}} |
+| --- | --- |
+| {{Missing tenant or project, malformed or empty value, unknown data scope key, `allowedTools` with several audiences, narrowing with a REST audience, or a lifetime above the maximum}} | 400 |
+| {{Tenant, project, tool or data scope value beyond the user’s current access, or an audience that is not self-service}} | 403 |
+| {{The user already has the maximum number of active tokens}} | 409 |
 
 - {{The application sets limits for self-issued tokens, such as a maximum lifetime, a maximum number of active tokens per user and the audiences users may request. Audiences for administration endpoints are not self-service. An administrator grants them.}}
 - {{The secret is shown once, at issuance. The token list shows the name, audience, restrictions, creation time, expiry and last use, but never the secret.}}
-- {{Administrators can revoke any user’s tokens. When a user leaves a tenant or project, the permission check denies their tokens on the next request, even before they are revoked.}}
+- {{Users can list and revoke only their own tokens. A request for another user’s token returns 404.}}
+- {{Administrators can revoke tokens issued for the tenants they administer. When a user leaves a tenant or project, the permission check denies their tokens on the next request, even before they are revoked.}}
 - {{Record issuance and revocation in the audit log with the user, grant and expiry, without the secret.}}
 
 {{For a future OAuth integration, the existing authorization server would issue access tokens. The MCP endpoint would act as the resource server, publish protected resource metadata and accept access tokens issued for that resource. The internal PAT pilot can ship independently of this flow.}} [{{MCP authorization specification}}](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization)
@@ -110,6 +125,8 @@ export interface AccessTokenPrincipalProvider {
 #### {{Cognito resource binding for MCP}} {#cognito-mcp-audience}
 
 {{For a Cognito integration, the MCP client sends the same canonical resource URI in the `resource` parameter of both the OAuth authorization request and the token request. Use the same URI in the MCP protected resource metadata and endpoint audience configuration. For example, configure the user endpoint with `https://mcp.example.com` and the administration endpoint with `https://admin-mcp.example.com`. At each endpoint, validate the signature, issuer, expiry and `token_use=access`, then require the signed `aud` to match its configured URL exactly. The access policy still checks the caller’s current permissions on that endpoint.}} [{{Cognito resource parameter}}](https://docs.aws.amazon.com/cognito/latest/developerguide/authorization-endpoint.html)
+
+{{Cognito access tokens carry custom scopes as `<resource server identifier>/<scope>`, for example `https://mcp.example.com/read`. The provider keeps only the scopes whose identifier equals the endpoint audience, removes the identifier and the slash, and passes the remainder, such as `read`, in `scopes`. It drops scopes for other resource servers and OpenID scopes such as `openid`. A Cognito access token carries no narrowing, so the provider sets `allowedTools` and `dataScope` to null.}} [{{Cognito resource servers and scopes}}](https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools-define-resource-servers.html)
 
 {{If a dedicated MCP route uses an API Gateway JWT authorizer, configure its audience with that resource URL. API Gateway can check `client_id` when `aud` is absent. The MCP verifier must return 401 for a missing or mismatched `aud` even if the gateway accepted the token. A valid app client ID or an ID token cannot satisfy the MCP audience check.}} [{{API Gateway JWT validation}}](https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-jwt-authorizer.html)
 
@@ -128,6 +145,7 @@ McpModule.register({
   imports: [KnowledgeModule],
   tools: [SearchKnowledgeTool, GetKnowledgeTool],
   audience: 'https://mcp.example.com',
+  allowedApiIds: [process.env.MCP_API_ID], // {{The dedicated MCP API only}}
   principalProvider: KnowledgePatPrincipalProvider,
   roleResolver: KnowledgeRoleResolver, // {{Used by the default access policy}}
 })
@@ -135,9 +153,21 @@ McpModule.register({
 
 ### {{Provisional interfaces}} {#interfaces}
 
-{{A tool and an access policy implement the following interfaces. The names and fields are provisional.}}
+{{Tools, access policies and role resolvers implement the following interfaces. The names and fields are provisional.}}
 
 ```typescript
+export interface McpModuleOptions {
+  path: string
+  allowedOrigins: readonly string[]
+  allowedApiIds: readonly string[] // {{API Gateway API IDs allowed to reach the endpoint}}
+  imports?: ModuleMetadata['imports']
+  tools: readonly Type<McpToolDefinition>[]
+  audience: string
+  principalProvider: Type<AccessTokenPrincipalProvider>
+  roleResolver?: Type<McpRoleResolver> // {{Required for the default access policy}}
+  accessPolicy?: Type<McpAccessPolicy> // {{Replaces the default policy. Cannot be combined with roleResolver.}}
+}
+
 export interface McpRequestContext {
   requestId: string
   tenantCode: string // {{Taken from the URL after authorization}}
@@ -161,13 +191,17 @@ export interface McpAccessPolicy {
   canUseTool(tool: McpToolDefinition, context: McpRequestContext): Promise<boolean>
 }
 
+export type McpMembership =
+  | { member: false }
+  | { member: true; roles: readonly string[] }
+
 export interface McpRoleResolver {
-  // {{Return the caller’s current roles, or null if the caller is not a member. Throw on a backend failure.}}
-  resolveRoles(
+  // {{Return the caller’s current membership and roles. Throw on a backend failure.}}
+  resolveMembership(
     principal: AccessTokenPrincipal,
     tenantCode: string,
     projectCode: string,
-  ): Promise<readonly string[] | null>
+  ): Promise<McpMembership>
 }
 
 export interface McpToolDefinition<I = unknown, O = unknown> {
@@ -178,35 +212,41 @@ export interface McpToolDefinition<I = unknown, O = unknown> {
   operation: 'read' // {{Only read tools are accepted in the first phase}}
   requiredScopes: readonly string[] // {{The credential must grant every scope}}
   requiredRoles: readonly string[] // {{The caller must currently hold one of these roles. Empty means any member.}}
+  dataScopeKeys: readonly string[] // {{Data scope keys the tool applies. Empty means it accepts no data scope.}}
   handle(input: I, context: McpRequestContext): Promise<O>
 }
 ```
 
-{{The module rejects duplicate tool names, any operation other than `read` and an empty `requiredScopes` list at startup. Only registered handlers can be invoked.}}
+{{At startup, the module rejects duplicate tool names, any operation other than `read`, an empty `requiredScopes` list and an empty `allowedApiIds` list. Only registered handlers can be invoked.}}
 
 ### {{Default access policy}} {#default-access-policy}
 
-{{The module provides `DefaultMcpAccessPolicy`, so an application does not need to write its own authorization code. It is used when `accessPolicy` is omitted. A custom policy must apply at least the same checks.}}
+{{Authorization has two layers. The module always applies the token’s grant, and an access policy then checks the caller’s membership and roles. An access policy cannot turn off the token checks.}}
 
-1. {{`authorize` compares the token’s tenant and project restrictions with the URL and returns 403 on a mismatch.}}
-2. {{`authorize` asks the `McpRoleResolver` for the caller’s current roles in that tenant and project. A caller who is not a member receives 403. A resolver failure returns 5xx, not 403, so an outage is distinguishable from a denial.}}
-3. {{`canUseTool` allows a tool only if it is in `allowedTools` when that list is set, the token grants every scope in `requiredScopes`, and the caller holds one of the `requiredRoles`.}}
+1. {{The module compares the token’s tenant and project restrictions with the URL and returns 403 on a mismatch.}}
+2. {{`DefaultMcpAccessPolicy.authorize` asks the `McpRoleResolver` for the caller’s membership and current roles in that tenant and project. A caller who is not a member receives 403. A resolver failure returns 5xx, not 403, so an outage is distinguishable from a denial.}}
+3. {{For each tool, the module allows the tool only if the token’s `allowedTools` is null or contains its name, the token grants every scope in `requiredScopes`, and every key in the token’s data scope is in the tool’s `dataScopeKeys`. `canUseTool` then requires one of the `requiredRoles`.}}
 
-{{The resolver reads roles at request time and does not trust roles copied into the token at issuance. Use the same role names as `@Roles` on the REST routes and the same group mapping as the [group role resolver](/docs/authentication#group-based-roles). The [`system_admin` bypass](/docs/authentication#system-admin-bypass) satisfies `requiredRoles` only. It never satisfies the token’s audience, scopes, tool list or data scope.}}
+{{`DefaultMcpAccessPolicy` is used when `accessPolicy` is omitted. A custom `accessPolicy` replaces only the membership and role checks, which are step 2 and the `requiredRoles` check in step 3. It can only deny more. The module refuses to start when `accessPolicy` is omitted without a `roleResolver`, or when both are set.}}
+
+{{The resolver reads membership and roles at request time and does not trust roles copied into the token at issuance. A PAT carries no `custom:roles` or `custom:groups` claims, so for a PAT the resolver reads the owner’s direct roles and groups from the application’s user store by user ID. It maps groups to roles with the same [group role resolver](/docs/authentication#group-based-roles) and uses the same role names as `@Roles` on the REST routes. For a Cognito access token, the resolver may use the verified claims.}}
+
+{{MCP endpoints do not grant the cross-tenant access of `CROSS_TENANT_ROLES`. A caller with `system_admin` must still be a member of the tenant and project in the URL. The [`system_admin` bypass](/docs/authentication#system-admin-bypass) satisfies `requiredRoles` only. It never satisfies the membership check or the token’s audience, scopes, tool list or data scope.}}
 
 ## {{Request handling}} {#request-handling}
 
 {{The module processes each request to the MCP endpoint in the following order. A failure at any step ends the request before any tool runs.}}
 
-1. {{**Method.** Accept POST only. Return HTTP 405 for GET and DELETE, which earlier protocol revisions used for streams and sessions.}}
-2. {{**Origin.** The application supplies its permitted browser origins through `allowedOrigins`. A present Origin must match an allowed scheme, host and port. A malformed or unlisted Origin receives HTTP 403. A CLI may omit Origin and goes through the same authentication and authorization.}}
-3. {{**Protocol headers.** Validate the headers described in [Protocol compliance](#protocol-compliance) against the request body. Later steps use only the validated values.}}
-4. {{**Authentication.** Resolve the principal for this request and verify the endpoint audience as described in the [access-token contract](#access-token-contract). Pass the verified principal to the access policy.}}
-5. {{**Authorization.** The access policy checks the verified identity, token scope, current permissions and the tenant and project named in the URL. A denied request receives HTTP 403. The policy runs for every method, including tool listing and calls.}}
-6. {{**Dispatch.** The module validates the input against the tool's schema and passes the authorized context to the handler separately from the client arguments. The handler passes the context, including the token’s data scope, to the query service, which applies it when selecting records.}}
-7. {{**Result.** The module validates the output against the tool's schema, maps handler errors to tool errors and writes the [audit log](#operations).}}
+1. {{**Ingress.** Return HTTP 404 unless `requestContext.apiId` is in `allowedApiIds`, so the existing REST API cannot reach the endpoint through its catch-all route.}}
+2. {{**Method.** Accept POST only. Return HTTP 405 for GET and DELETE, which earlier protocol revisions used for streams and sessions.}}
+3. {{**Origin.** The application supplies its permitted browser origins through `allowedOrigins`. A present Origin must match an allowed scheme, host and port. A malformed or unlisted Origin receives HTTP 403. A CLI may omit Origin and goes through the same authentication and authorization.}}
+4. {{**Protocol headers.** Validate the headers described in [Protocol compliance](#protocol-compliance) against the request body. Later steps use only the validated values.}}
+5. {{**Authentication.** Resolve the principal for this request and verify the endpoint audience as described in the [access-token contract](#access-token-contract). Pass the verified principal to the access policy.}}
+6. {{**Authorization.** The module checks the token’s grant, and the access policy checks the caller’s membership and current roles, as described in [Default access policy](#default-access-policy). A denied request receives HTTP 403. Both checks run for every method, including tool listing and calls.}}
+7. {{**Dispatch.** The module validates the input against the tool's schema and passes the authorized context to the handler separately from the client arguments. The handler passes the context, including the token’s data scope, to the query service, which applies it when selecting records.}}
+8. {{**Result.** The module validates the output against the tool's schema, maps handler errors to tool errors and writes the [audit log](#operations).}}
 
-{{For `tools/list`, apply `canUseTool` to each tool registered on this endpoint and return only the permitted definitions. For `tools/call`, resolve the name in this endpoint’s registry and evaluate the same policy with the caller’s current permissions before dispatch, even for a direct call. Deny by default. The query service also checks access to the requested record. Keep permission-dependent lists out of shared caches.}} [{{MCP tool listing and authorization}}](https://modelcontextprotocol.io/specification/2026-07-28/server/tools#capabilities)
+{{For `tools/list`, apply the tool checks and `canUseTool` to each tool registered on this endpoint and return only the permitted definitions. For `tools/call`, resolve the name in this endpoint’s registry and evaluate the same checks with the caller’s current permissions before dispatch, even for a direct call. Deny by default. The query service also checks access to the requested record. Keep permission-dependent lists out of shared caches.}} [{{MCP tool listing and authorization}}](https://modelcontextprotocol.io/specification/2026-07-28/server/tools#capabilities)
 
 ### {{Protocol compliance}} {#protocol-compliance}
 
@@ -255,7 +295,7 @@ export interface McpToolDefinition<I = unknown, O = unknown> {
 | `search_knowledge` | `query`, `limit?` | {{IDs, titles, excerpts, update times and source links for published articles in the project. An empty result is a successful search.}} |
 | `get_knowledge` | `id` | {{The title, body, update time and source link for a published article in the same project.}} |
 
-{{Both tools declare `requiredScopes: ['read']` and allow any project member. If the application has article categories, both tools accept a `categoryIds` data scope and add it to the article query. A token limited to some categories cannot search or open articles in other categories.}}
+{{Both tools declare `requiredScopes: ['read']` and allow any project member. If the application has article categories, both tools declare `dataScopeKeys: ['categoryIds']` and add the category filter to the article query. A token limited to some categories cannot search or open articles in other categories.}}
 
 ### {{Search}} {#search}
 
@@ -279,7 +319,7 @@ export interface McpToolDefinition<I = unknown, O = unknown> {
 
 - {{The application validates the PAT on every MCP request before any other authentication processing. It reads the token by primary key from the regional DynamoDB table that stores revocation, using GetItem with `ConsistentRead: true`, and verifies the token hash, expiry and revocation.}}
 - {{The revocation API acknowledges success only after the write completes, so the next request with a revoked token fails.}}
-- {{The scope guard identifies the MCP endpoint by server-owned route metadata, not by the request path. It does not grant access early. It still applies the tenant restriction and the token's project restriction.}}
+- {{The existing scope guard identifies the MCP endpoint by server-owned route metadata, not by the request path. It does not grant access early. It still applies the tenant restriction and the token's project restriction. Tool access is decided by the module’s checks in [Default access policy](#default-access-policy), not by this guard.}}
 - {{The access policy uses the verified PAT identity and current project permissions. It rejects a request without a verified PAT identity. A tool call also requires a registered read tool. REST requests keep the existing method checks.}}
 
 {{Deploy the new record reader and audience checks to every API and running version that accepts the shared PATs before enabling issuance. Mark the existing REST routes that accept legacy PATs. Identify old records using trusted issuance data such as a creation time before the cutover. For MCP access, issue a new token with an explicit grant. Once issuance starts, keep these checks in place for the lifetime of the tokens.}}
@@ -300,7 +340,7 @@ class KnowledgePatPrincipalProvider implements AccessTokenPrincipalProvider {
       scopes: pat.scopes,
       tenantCode: pat.tenantCode,
       projectCode: pat.projectCode,
-      allowedTools: pat.allowedTools,
+      allowedTools: pat.allowedTools, // {{The verifier has rejected missing or empty values}}
       dataScope: pat.dataScope,
     }
   }
@@ -326,16 +366,17 @@ class KnowledgePatPrincipalProvider implements AccessTokenPrincipalProvider {
 3. {{Add `get_knowledge` and test with two tenants, two projects within one tenant and a draft article. A user who belongs to both projects must only receive articles for the URL they connected to. Verify this for search and direct lookup by ID.}} {{For an unedited published article, verify that both tools pass output validation and return its creation time in `updatedAt`. After an edit, both must return the recorded update time.}}
 4. {{Allow an authenticated client from a configured origin and an authenticated CLI without Origin. Return 403 for an unlisted or malformed Origin before invoking any tool. Verify that omitting Origin with an invalid token still fails authentication.}} {{Against the deployed dedicated HTTP API, send a search with the MCP headers from a browser on a permitted origin different from the API origin. Verify that OPTIONS succeeds, the authenticated POST follows and browser JavaScript can read the search result. Verify that a preflight from an unlisted origin receives no `Access-Control-Allow-Origin` header.}}
 5. {{Give a member of projects A and B an MCP read PAT restricted to A. Listing and search succeed in A and return 403 in B, including a direct call without a prior list. Reject an unregistered tool. On a REST route with a matching REST audience, verify that a REST read PAT cannot perform a write.}}
-6. {{Have a user issue their own MCP tokens. A token limited to `search_knowledge` lists only that tool, and a direct `get_knowledge` call returns 403. A token limited to category X returns no category Y articles in search and returns the not-found tool error for a category Y article ID. After the user loses access to category X, the same token no longer returns its articles, without reissuance.}} {{Issuance that requests a project, tool or category outside the user’s current access returns 403. An empty tool or data scope list returns 400, as do a lifetime over the maximum and a request over the active-token limit. The token list never contains the secret. After an administrator revokes the token, the next request returns 401.}}
-7. {{Verify that startup fails for a tool without `requiredScopes`. With `DefaultMcpAccessPolicy`, verify that a `system_admin` token limited to one tool cannot call another tool and that a token with an unsupported data scope key is denied. When the role resolver fails, the request returns 5xx and no handler runs.}}
-8. {{With more than 20 matches, verify that omitting the limit fetches at most 10 rows and a limit of 1 fetches at most one row from the database. Reject 0, 21 and fractional limits before querying. Test exact and over-limit text lengths, including supplementary Unicode characters, and check the truncation flag and source link.}} {{For empty and whitespace-only queries, assert an input error and zero knowledge database queries. Verify that a padded term yields the same result as its trimmed form and an unmatched valid term yields an empty list.}}
-9. {{Verify each endpoint with user and administrator credentials. The user endpoint lists only user tools and rejects a direct call to an admin tool. The admin endpoint rejects a user on both listing and calling. An authorized administrator can read an in-scope draft. Revoke just the draft-reading permission. The tool must disappear from the next list and a direct call must be denied before the handler runs.}}
-10. {{Where a tool calls another API, verify that the receiving API denies access to a record outside the caller’s scope. Where WAF is enabled, verify that a permitted MCP call succeeds through CloudFront, a request matching a test block rule stops at the edge, and a direct origin request with valid user credentials cannot run a tool.}}
-11. {{Use the existing issuance API to issue a user MCP PAT. Reject a requested admin audience when the issuer lacks that grant. With the issued user PAT, verify that `tools/list` succeeds and that admin MCP, a REST route with a REST audience, and a legacy REST route without an audience all return 401. Use the same user with permission to read on each route so that only the audience determines the result. On an audience rejection, verify that no authenticated principal or compatibility claims have been attached and no downstream authorization guard has run.}}
-12. {{With a newly issued REST PAT, verify a permitted read on its matching REST route and HTTP 401 on MCP. Compare its mapped user ID, scopes and tenant or project restrictions with those of an MCP PAT issued to the same user with equivalent permissions. Repeat using the existing issuance request without an audience after cutover. Verify that issuance succeeds, the stored grant contains only the configured REST audience, the existing REST read succeeds, and MCP returns 401. Verify that an explicitly empty audience returns 400 at issuance.}}
-13. {{With a valid pre-migration PAT, verify that the marked REST route still allows a previously permitted read and that MCP and unmarked REST routes return 401. With a new-format PAT whose stored audience grant is missing or empty, verify that even the marked REST route returns 401. A client-supplied principal without a credential returns 401, a verifier outage returns 503, and a matching audience with insufficient permissions returns 403.}}
-14. {{For the Cognito integration, verify that a resource-bound access token succeeds on its intended endpoint. With the same authorized caller, verify HTTP 401 on the other endpoint, for an access token with only a valid `client_id` and no `aud`, and for an ID token. From a standard MCP client, complete the authorization code exchange with the same resource URI in both requests and verify that the resulting token can call `tools/list`. Confirm direct Cognito support only after this exchange succeeds and the signed access token contains the expected `aud`.}}
-15. {{After validating the integration, add a registration example to the CLI template for new applications. Command tools that change state would require a separate design covering authorization, user approval and idempotency.}}
+6. {{Have a user issue their own MCP tokens. A token limited to `search_knowledge` lists only that tool, and a direct `get_knowledge` call returns 403. A token limited to category X returns no category Y articles in search and returns the not-found tool error for a category Y article ID. After the user loses access to category X, the same token no longer returns its articles, without reissuance.}} {{Verify each response in the issuance table. A project, tool or category outside the user’s current access and an administration audience return 403. An empty tool or data scope list, an unknown data scope key and a lifetime over the maximum return 400. A request over the active-token limit returns 409. A self-issued token without a tenant and project is rejected with 400. The token list never contains the secret. A user can revoke their own token, and a request to list or revoke another user’s token returns 404. After revocation by the user or an administrator of that tenant, the next request returns 401. An administrator of another tenant cannot revoke the token.}}
+7. {{Verify that startup fails for a tool without `requiredScopes`, without `allowedApiIds`, without both `accessPolicy` and `roleResolver`, and with both. With `DefaultMcpAccessPolicy`, verify that a `system_admin` token limited to one tool cannot call another tool. A token whose data scope has a key that a tool does not declare does not list that tool and receives 403 on a direct call. A `system_admin` who is not a member of the project receives 403 on `tools/list`, as does a non-member with a valid unrestricted token. When the role resolver fails, the request returns 5xx and no handler runs. A custom access policy that allows everything still cannot call a tool outside the token’s `allowedTools` or scopes.}}
+8. {{Write stored grants with `allowedTools` or `dataScope` missing, set to an empty list or object, and with `{ categoryIds: [] }`. Each returns 401 at the verifier on `tools/list` and `tools/call`. A narrowed MCP token returns 401 on a REST route. Send a valid MCP POST to the MCP path through the existing REST API and verify HTTP 404 before authentication, with no PAT lookup.}}
+9. {{With more than 20 matches, verify that omitting the limit fetches at most 10 rows and a limit of 1 fetches at most one row from the database. Reject 0, 21 and fractional limits before querying. Test exact and over-limit text lengths, including supplementary Unicode characters, and check the truncation flag and source link.}} {{For empty and whitespace-only queries, assert an input error and zero knowledge database queries. Verify that a padded term yields the same result as its trimmed form and an unmatched valid term yields an empty list.}}
+10. {{Verify each endpoint with user and administrator credentials. The user endpoint lists only user tools and rejects a direct call to an admin tool. The admin endpoint rejects a user on both listing and calling. An authorized administrator can read an in-scope draft. Revoke just the draft-reading permission. The tool must disappear from the next list and a direct call must be denied before the handler runs.}}
+11. {{Where a tool calls another API, verify that the receiving API denies access to a record outside the caller’s scope. Where WAF is enabled, verify that a permitted MCP call succeeds through CloudFront, a request matching a test block rule stops at the edge, and a direct origin request with valid user credentials cannot run a tool.}}
+12. {{Use the existing issuance API to issue a user MCP PAT. Reject a requested admin audience when the issuer lacks that grant. With the issued user PAT, verify that `tools/list` succeeds and that admin MCP, a REST route with a REST audience, and a legacy REST route without an audience all return 401. Use the same user with permission to read on each route so that only the audience determines the result. On an audience rejection, verify that no authenticated principal or compatibility claims have been attached and no downstream authorization guard has run.}}
+13. {{With a newly issued REST PAT, verify a permitted read on its matching REST route and HTTP 401 on MCP. Compare its mapped user ID, scopes and tenant or project restrictions with those of an MCP PAT issued to the same user with equivalent permissions. Repeat using the existing issuance request without an audience after cutover. Verify that issuance succeeds, the stored grant contains only the configured REST audience, the existing REST read succeeds, and MCP returns 401. Verify that an explicitly empty audience returns 400 at issuance.}}
+14. {{With a valid pre-migration PAT, verify that the marked REST route still allows a previously permitted read and that MCP and unmarked REST routes return 401. With a new-format PAT whose stored audience grant is missing or empty, verify that even the marked REST route returns 401. A client-supplied principal without a credential returns 401, a verifier outage returns 503, and a matching audience with insufficient permissions returns 403.}}
+15. {{For the Cognito integration, verify that a resource-bound access token succeeds on its intended endpoint. With the same authorized caller, verify HTTP 401 on the other endpoint, for an access token with only a valid `client_id` and no `aud`, and for an ID token. From a standard MCP client, complete the authorization code exchange with the same resource URI in both requests and verify that the resulting token can call `tools/list` and `search_knowledge` with a `read` scope issued as `https://mcp.example.com/read`. Confirm direct Cognito support only after this exchange succeeds and the signed access token contains the expected `aud`.}}
+16. {{After validating the integration, add a registration example to the CLI template for new applications. Command tools that change state would require a separate design covering authorization, user approval and idempotency.}}
 
 ## {{Related Documentation}} {#related-documentation}
 
