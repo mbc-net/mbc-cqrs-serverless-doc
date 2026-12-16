@@ -179,5 +179,10 @@
   "Deprecated and ignored; the caller's email is read from the JWT": "非推奨で、無視されます。呼び出し元のメールアドレスは JWT から取得します",
   "S3 path for the copied file; must start with the caller's tenant code": "コピー先の S3 パス。呼び出し元のテナントコードで始まる必要があります",
   "Directories are automatically isolated by tenant through the invoke context. The service compares the tenant in the item's partition key with the caller's tenant on every operation ([details](/docs/directory#authorization)):": "ディレクトリは、invoke コンテキストによって自動的にテナントごとに分離されます。サービスはすべての操作で、アイテムのパーティションキーに含まれるテナントと呼び出し元のテナントを比較します（[詳細](/docs/directory#authorization)）:",
-  "The service rejects items of other tenants and reads the caller's email from the JWT": "サービスは他テナントのアイテムを拒否し、呼び出し元のメールアドレスを JWT から取得します"
+  "The service rejects items of other tenants and reads the caller's email from the JWT": "サービスは他テナントのアイテムを拒否し、呼び出し元のメールアドレスを JWT から取得します",
+  "File size summary": "ファイルサイズの集計",
+  "`GET /api/directory/summary` returns every tenant only to a `system_admin`, including a tenant-wide `system_admin` (a `custom:roles` entry without a tenant) whose JWT has no `custom:tenant`. Any other caller receives only their own tenant's entry; a caller without a resolved tenant gets 403.": "`GET /api/directory/summary` で全テナントの集計を返すのは `system_admin` だけです。`custom:tenant` を持たないテナント共通の `system_admin`（テナントを指定しない `custom:roles` のエントリ）も含みます。それ以外の呼び出し元には自分のテナントの集計だけを返し、テナントが決まらない呼び出し元には 403 を返します。",
+  "Behaviour Change (v1.8.5)": "動作の変更（v1.8.5）",
+  "In versions prior to v1.8.5, `GET /api/directory/summary` returned every tenant's code, file count and total file size to any authenticated user ([GHSA-gh25-vx8x-29r8](https://github.com/mbc-net/mbc-cqrs-serverless/security/advisories/GHSA-gh25-vx8x-29r8)). Upgrade to v1.8.5; `DirectoryService.getTenantFileSizeSummary()` now takes `{ invokeContext }`.": "v1.8.5 より前は、`GET /api/directory/summary` が認証済みのすべてのユーザーに、全テナントのテナントコード・ファイル数・合計ファイルサイズを返していました（[GHSA-gh25-vx8x-29r8](https://github.com/mbc-net/mbc-cqrs-serverless/security/advisories/GHSA-gh25-vx8x-29r8)）。v1.8.5 に更新してください。`DirectoryService.getTenantFileSizeSummary()` は `{ invokeContext }` を受け取るようになりました。",
+  "Changelog v1.8.5": "変更履歴 v1.8.5"
 }

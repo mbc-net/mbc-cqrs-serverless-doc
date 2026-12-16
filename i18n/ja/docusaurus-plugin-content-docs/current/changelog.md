@@ -18,6 +18,16 @@ MBC CQRS Serverlessのすべての注目すべき変更がここに記録され�
 
 ## 安定版リリース (1.x) {#stable-releases}
 
+## [1.8.5](https://github.com/mbc-net/mbc-cqrs-serverless/releases/tag/v1.8.5) (2026-12-16) {#v185}
+
+### セキュリティ
+
+- **directory:** `GET /api/directory/summary` の対象を呼び出し元のテナントに限定しました。1.8.4 以前では、認証済みのすべてのユーザーが全テナントのテナントコード・ファイル数・合計ファイルサイズを取得できました。`system_admin` は引き続き全テナントの集計を取得できます。 ([詳細を見る](/docs/directory#authorization)) ([GHSA-gh25-vx8x-29r8](https://github.com/mbc-net/mbc-cqrs-serverless/security/advisories/GHSA-gh25-vx8x-29r8))
+
+### アップグレード時の注意
+
+- `@mbc-cqrs-serverless/directory` を 1.8.5 に更新してください。`GET /api/directory/summary` は、管理者以外の呼び出し元には自分のテナントの集計だけを返し、テナントが決まらない呼び出し元には 403 を返します。`DirectoryService.getTenantFileSizeSummary()` を直接呼び出しているコードは `{ invokeContext }` を渡す必要があります。 ([詳細を見る](/docs/directory#authorization))
+
 ## [1.8.4](https://github.com/mbc-net/mbc-cqrs-serverless/releases/tag/v1.8.4) (2026-12-16) {#v184}
 
 ### セキュリティ

@@ -124,6 +124,7 @@ Every directory operation identifies the caller from the authenticated JWT. Requ
 - **File view**: `POST /api/directory/file/view` takes the directory item `id` (`{pk}#{sk}`), checks read permission on that item, and presigns the `s3Key` stored on it. A client-supplied S3 key is never signed.
 - **File upload**: `POST /api/directory/file` presigns an upload under the caller's own tenant prefix (`{tenant}/{NODE_ENV}/files/{path}/{filename}`). The `tenant` field of the request body is ignored.
 - **Copy**: `PATCH /api/directory/:id/copy` requires read permission on the source item and rejects a `path` outside the caller's tenant prefix.
+- **File size summary**: `GET /api/directory/summary` returns every tenant only to a `system_admin`, including a tenant-wide `system_admin` (a `custom:roles` entry without a tenant) whose JWT has no `custom:tenant`. Any other caller receives only their own tenant's entry; a caller without a resolved tenant gets 403.
 
 ```jsonc
 // POST /api/directory/file/view
@@ -139,6 +140,12 @@ In versions prior to v1.8.4, the directory module took the caller's email from t
 Upgrade to v1.8.4 and update clients: send `id` instead of `key` to `POST /api/directory/file/view`, and stop relying on the `email` and `tenant` request fields. Projects scaffolded before v1.8.1 must also apply the [v1.8.1 Cognito app-client fix](/docs/migration/v1.8.1); otherwise a user who can rewrite their own `email` attribute can match another user's permissions within the same tenant.
 
 See also: [Changelog v1.8.4](/docs/changelog#v184)
+:::
+
+:::warning Behaviour Change (v1.8.5)
+In versions prior to v1.8.5, `GET /api/directory/summary` returned every tenant's code, file count and total file size to any authenticated user ([GHSA-gh25-vx8x-29r8](https://github.com/mbc-net/mbc-cqrs-serverless/security/advisories/GHSA-gh25-vx8x-29r8)). Upgrade to v1.8.5; `DirectoryService.getTenantFileSizeSummary()` now takes `{ invokeContext }`.
+
+See also: [Changelog v1.8.5](/docs/changelog#v185)
 :::
 
 ## Creating Folders {#creating-folders}

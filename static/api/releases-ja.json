@@ -1,16 +1,27 @@
 {
   "latest": {
-    "version": "1.8.4",
+    "version": "1.8.5",
     "date": "2026-12-16",
-    "url": "https://github.com/mbc-net/mbc-cqrs-serverless/releases/tag/v1.8.4",
+    "url": "https://github.com/mbc-net/mbc-cqrs-serverless/releases/tag/v1.8.5",
     "breakingChanges": [],
     "features": [],
     "bugFixes": [],
     "security": [
-      "**directory:** ディレクトリのすべての操作で、テナント分離と呼び出し元の識別を徹底しました。1.8.3 以前では、認証済みのユーザーが、閲覧を許可されたメールアドレスを指定するだけで他テナントのファイル情報を読めました。また、プライベートバケット内の任意のファイルをダウンロードする署名付き S3 URL や、他テナントの領域にアップロードする署名付き URL も取得できました。すべての操作でテナントとメールアドレスを JWT から取るようにし、他テナントのアイテムを拒否し、呼び出し元がアクセスできるキーにだけ署名するようにしました。 ([詳細を見る](/docs/directory#authorization)) ([GHSA-cqmq-8pr7-47f5](https://github.com/mbc-net/mbc-cqrs-serverless/security/advisories/GHSA-cqmq-8pr7-47f5)) ([PR #537](https://github.com/mbc-net/mbc-cqrs-serverless/pull/537)) 報告: [@kta1kri](https://github.com/kta1kri) / 修正: [@tudang-z](https://github.com/tudang-z)"
+      "**directory:** `GET /api/directory/summary` の対象を呼び出し元のテナントに限定しました。1.8.4 以前では、認証済みのすべてのユーザーが全テナントのテナントコード・ファイル数・合計ファイルサイズを取得できました。`system_admin` は引き続き全テナントの集計を取得できます。 ([詳細を見る](/docs/directory#authorization)) ([GHSA-gh25-vx8x-29r8](https://github.com/mbc-net/mbc-cqrs-serverless/security/advisories/GHSA-gh25-vx8x-29r8))"
     ]
   },
   "recent": [
+    {
+      "version": "1.8.5",
+      "date": "2026-12-16",
+      "url": "https://github.com/mbc-net/mbc-cqrs-serverless/releases/tag/v1.8.5",
+      "breakingChanges": [],
+      "features": [],
+      "bugFixes": [],
+      "security": [
+        "**directory:** `GET /api/directory/summary` の対象を呼び出し元のテナントに限定しました。1.8.4 以前では、認証済みのすべてのユーザーが全テナントのテナントコード・ファイル数・合計ファイルサイズを取得できました。`system_admin` は引き続き全テナントの集計を取得できます。 ([詳細を見る](/docs/directory#authorization)) ([GHSA-gh25-vx8x-29r8](https://github.com/mbc-net/mbc-cqrs-serverless/security/advisories/GHSA-gh25-vx8x-29r8))"
+      ]
+    },
     {
       "version": "1.8.4",
       "date": "2026-12-16",
@@ -46,18 +57,7 @@
         "CLI の生成ランナーの完了を待つようにし、子プロセスのテストを分離しました。JSONStream の型エイリアスと picomatch のロックエントリを修正し、スキーマティックの実装カバレッジを維持しながら EJS 素材をカバレッジ対象外にしました。"
       ],
       "security": []
-    },
-    {
-      "version": "1.8.1",
-      "date": "2026-11-25",
-      "url": "https://github.com/mbc-net/mbc-cqrs-serverless/releases/tag/v1.8.1",
-      "breakingChanges": [],
-      "features": [],
-      "bugFixes": [],
-      "security": [
-        "生成する Cognito アプリクライアントの書き込み可能属性を `name` のみに制限しました。以前はログイン済みユーザーが自身のアクセストークンで `custom:roles`、`custom:tenant`、`custom:groups` を書き換えられました。サーバー側のユーザー管理のため、ECS タスクロールに Lambda と同じ Cognito 管理アクションも付与します。 ([詳細を見る](/docs/authentication#app-client-write-attributes)) ([PR #523](https://github.com/mbc-net/mbc-cqrs-serverless/pull/523))"
-      ]
     }
   ],
-  "generated": "2026-12-16T08:23:41.668Z"
+  "generated": "2026-12-16T08:43:57.124Z"
 }

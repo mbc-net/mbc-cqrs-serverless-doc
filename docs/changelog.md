@@ -18,6 +18,16 @@ description: {{Track all notable changes, new features, and bug fixes in MBC CQR
 
 ## {{Stable Releases (1.x)}} {#stable-releases}
 
+## [1.8.5](https://github.com/mbc-net/mbc-cqrs-serverless/releases/tag/v1.8.5) (2026-12-16) {#v185}
+
+### {{Security}}
+
+- **directory:** {{Scope `GET /api/directory/summary` to the caller's tenant. In 1.8.4 and earlier, any authenticated user received every tenant's code, file count and total file size. A `system_admin` still receives every tenant.}} ([{{See Details}}](/docs/directory#authorization)) ([GHSA-gh25-vx8x-29r8](https://github.com/mbc-net/mbc-cqrs-serverless/security/advisories/GHSA-gh25-vx8x-29r8))
+
+### {{Upgrade Notes}}
+
+- {{Upgrade `@mbc-cqrs-serverless/directory` to 1.8.5. Non-admin callers of `GET /api/directory/summary` now receive only their own tenant, and a caller without a resolved tenant gets 403. Code that calls `DirectoryService.getTenantFileSizeSummary()` directly must pass `{ invokeContext }`.}} ([{{See Details}}](/docs/directory#authorization))
+
 ## [1.8.4](https://github.com/mbc-net/mbc-cqrs-serverless/releases/tag/v1.8.4) (2026-12-16) {#v184}
 
 ### {{Security}}

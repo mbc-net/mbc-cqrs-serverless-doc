@@ -1,14 +1,23 @@
 {
   "latest": {
-    "version": "1.8.4",
+    "version": "1.8.5",
     "date": "2026-12-16",
-    "url": "https://github.com/mbc-net/mbc-cqrs-serverless/releases/tag/v1.8.4",
+    "url": "https://github.com/mbc-net/mbc-cqrs-serverless/releases/tag/v1.8.5",
     "breakingChanges": [],
     "features": [],
     "bugFixes": [],
     "security": []
   },
   "recent": [
+    {
+      "version": "1.8.5",
+      "date": "2026-12-16",
+      "url": "https://github.com/mbc-net/mbc-cqrs-serverless/releases/tag/v1.8.5",
+      "breakingChanges": [],
+      "features": [],
+      "bugFixes": [],
+      "security": []
+    },
     {
       "version": "1.8.4",
       "date": "2026-12-16",
@@ -42,18 +51,7 @@
         "Await the CLI generation runner, isolate child-process tests, correct the JSONStream type alias and picomatch lock entry, and exclude raw EJS assets from coverage while keeping schematic implementation coverage."
       ],
       "security": []
-    },
-    {
-      "version": "1.8.1",
-      "date": "2026-11-25",
-      "url": "https://github.com/mbc-net/mbc-cqrs-serverless/releases/tag/v1.8.1",
-      "breakingChanges": [],
-      "features": [],
-      "bugFixes": [],
-      "security": [
-        "Restrict the generated Cognito app client to writing only `name`. Previously a signed-in user could rewrite `custom:roles`, `custom:tenant` and `custom:groups` with their own access token. Grant the ECS task role the same Cognito admin actions as Lambda for server-side user management."
-      ]
     }
   ],
-  "generated": "2026-12-16T08:23:41.666Z"
+  "generated": "2026-12-16T08:43:57.122Z"
 }
