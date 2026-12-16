@@ -22,7 +22,7 @@ All notable changes to MBC CQRS Serverless are documented here. This project fol
 
 ### Security
 
-- **directory:** Enforce tenant isolation and caller identity on every directory operation. In 1.8.3 and earlier, an authenticated user could read another tenant's file records by supplying a permitted email address, and obtain presigned S3 URLs to download any file in the private bucket or upload into another tenant's prefix. All operations now take the tenant and email from the JWT, reject items from other tenants, and presign only keys the caller may access. ([See Details](/docs/directory#authorization)) ([GHSA-cqmq-8pr7-47f5](https://github.com/mbc-net/mbc-cqrs-serverless/security/advisories/GHSA-cqmq-8pr7-47f5)) ([PR #537](https://github.com/mbc-net/mbc-cqrs-serverless/pull/537))
+- **directory:** Enforce tenant isolation and caller identity on every directory operation. In 1.8.3 and earlier, an authenticated user could read another tenant's file records by supplying a permitted email address, and obtain presigned S3 URLs to download any file in the private bucket or upload into another tenant's prefix. All operations now take the tenant and email from the JWT, reject items from other tenants, and presign only keys the caller may access. ([See Details](/docs/directory#authorization)) ([GHSA-cqmq-8pr7-47f5](https://github.com/mbc-net/mbc-cqrs-serverless/security/advisories/GHSA-cqmq-8pr7-47f5)) ([PR #537](https://github.com/mbc-net/mbc-cqrs-serverless/pull/537)) Reported by [@kta1kri](https://github.com/kta1kri) / Fixed by [@tudang-z](https://github.com/tudang-z)
 
 ### Upgrade Notes
 
@@ -228,7 +228,7 @@ All notable changes to MBC CQRS Serverless are documented here. This project fol
 
 ### Security
 
-- **directory:** Enforce tenant isolation and caller identity on every directory operation. In 1.8.3 and earlier, an authenticated user could read another tenant's file records by supplying a permitted email address, and obtain presigned S3 URLs to download any file in the private bucket or upload into another tenant's prefix. All operations now take the tenant and email from the JWT, reject items from other tenants, and presign only keys the caller may access. ([See Details](/docs/directory#authorization)) ([GHSA-cqmq-8pr7-47f5](https://github.com/mbc-net/mbc-cqrs-serverless/security/advisories/GHSA-cqmq-8pr7-47f5)) ([PR #537](https://github.com/mbc-net/mbc-cqrs-serverless/pull/537))
+- **directory:** Enforce tenant isolation and caller identity on every directory operation. In 1.8.3 and earlier, an authenticated user could read another tenant's file records by supplying a permitted email address, and obtain presigned S3 URLs to download any file in the private bucket or upload into another tenant's prefix. All operations now take the tenant and email from the JWT, reject items from other tenants, and presign only keys the caller may access. ([See Details](/docs/directory#authorization)) ([GHSA-cqmq-8pr7-47f5](https://github.com/mbc-net/mbc-cqrs-serverless/security/advisories/GHSA-cqmq-8pr7-47f5)) ([PR #537](https://github.com/mbc-net/mbc-cqrs-serverless/pull/537)) Reported by [@kta1kri](https://github.com/kta1kri) / Fixed by [@tudang-z](https://github.com/tudang-z)
 
 ### Upgrade Notes
 
@@ -434,7 +434,7 @@ All notable changes to MBC CQRS Serverless are documented here. This project fol
 
 ### Security
 
-- **directory:** Enforce tenant isolation and caller identity on every directory operation. In 1.8.3 and earlier, an authenticated user could read another tenant's file records by supplying a permitted email address, and obtain presigned S3 URLs to download any file in the private bucket or upload into another tenant's prefix. All operations now take the tenant and email from the JWT, reject items from other tenants, and presign only keys the caller may access. ([See Details](/docs/directory#authorization)) ([GHSA-cqmq-8pr7-47f5](https://github.com/mbc-net/mbc-cqrs-serverless/security/advisories/GHSA-cqmq-8pr7-47f5)) ([PR #537](https://github.com/mbc-net/mbc-cqrs-serverless/pull/537))
+- **directory:** Enforce tenant isolation and caller identity on every directory operation. In 1.8.3 and earlier, an authenticated user could read another tenant's file records by supplying a permitted email address, and obtain presigned S3 URLs to download any file in the private bucket or upload into another tenant's prefix. All operations now take the tenant and email from the JWT, reject items from other tenants, and presign only keys the caller may access. ([See Details](/docs/directory#authorization)) ([GHSA-cqmq-8pr7-47f5](https://github.com/mbc-net/mbc-cqrs-serverless/security/advisories/GHSA-cqmq-8pr7-47f5)) ([PR #537](https://github.com/mbc-net/mbc-cqrs-serverless/pull/537)) Reported by [@kta1kri](https://github.com/kta1kri) / Fixed by [@tudang-z](https://github.com/tudang-z)
 
 ### Upgrade Notes
 
