@@ -124,6 +124,7 @@ custom テーブル名を使うにはアプリ側のプロビジョニングが�
 - **ファイルの閲覧**: `POST /api/directory/file/view` はディレクトリアイテムの `id`（`{pk}#{sk}`）を受け取り、そのアイテムの読み取り権限を確認したうえで、アイテムに保存された `s3Key` に署名します。クライアントが指定した S3 キーに署名することはありません。
 - **ファイルのアップロード**: `POST /api/directory/file` は、呼び出し元のテナント配下（`{tenant}/{NODE_ENV}/files/{path}/{filename}`）へのアップロード URL に署名します。リクエスト body の `tenant` フィールドは無視されます。
 - **コピー**: `PATCH /api/directory/:id/copy` は、コピー元アイテムの読み取り権限を必要とし、呼び出し元のテナント外の `path` を拒否します。
+- **ファイルサイズの集計**: `GET /api/directory/summary` で全テナントの集計を返すのは `system_admin` だけです。`custom:tenant` を持たないテナント共通の `system_admin`（テナントを指定しない `custom:roles` のエントリ）も含みます。それ以外の呼び出し元には自分のテナントの集計だけを返し、テナントが決まらない呼び出し元には 403 を返します。
 
 ```jsonc
 // POST /api/directory/file/view
@@ -139,6 +140,12 @@ v1.8.4 より前のバージョンでは、ディレクトリモジュールは�
 v1.8.4 に更新し、クライアントを修正してください。`POST /api/directory/file/view` には `key` ではなく `id` を送り、リクエストの `email` と `tenant` に依存しないようにします。v1.8.1 より前に作成したプロジェクトは、[v1.8.1 の Cognito アプリクライアント修正](/docs/migration/v1.8.1)も適用してください。適用しないと、自分の `email` 属性を書き換えられるユーザーが、同じテナント内の他のユーザーの権限に一致できてしまいます。
 
 関連項目: [変更履歴 v1.8.4](/docs/changelog#v184)
+:::
+
+:::warning 動作の変更（v1.8.5）
+v1.8.5 より前は、`GET /api/directory/summary` が認証済みのすべてのユーザーに、全テナントのテナントコード・ファイル数・合計ファイルサイズを返していました（[GHSA-gh25-vx8x-29r8](https://github.com/mbc-net/mbc-cqrs-serverless/security/advisories/GHSA-gh25-vx8x-29r8)）。v1.8.5 に更新してください。`DirectoryService.getTenantFileSizeSummary()` は `{ invokeContext }` を受け取るようになりました。
+
+関連項目: [変更履歴 v1.8.5](/docs/changelog#v185)
 :::
 
 ## フォルダの作成 {#creating-folders}
