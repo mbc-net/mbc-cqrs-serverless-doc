@@ -115,6 +115,32 @@ DirectoryStorageModule.registerAsync({
 | POST | `/api/directory/file/view` | {{Generate a presigned URL for viewing a file}} |
 | POST | `/api/directory/file` | {{Generate a presigned URL for uploading a file}} |
 
+## {{Authorization and Tenant Isolation}} {#authorization}
+
+{{Every directory operation identifies the caller from the authenticated JWT. Request fields never decide who the caller is or which tenant is accessed.}}
+
+- **{{Tenant}}**: {{The tenant comes from `getUserContext()`. An item whose partition key belongs to another tenant is rejected with 400 before it is read or changed.}}
+- **{{Email}}**: {{`RESTRICTED` and `DOMAIN` permissions are matched against the `email` claim of the JWT. The `email` field of the request DTOs is deprecated and ignored. If the JWT has no `email` claim, only `TENANT` permissions can match.}}
+- **{{File view}}**: {{`POST /api/directory/file/view` takes the directory item `id` (`{pk}#{sk}`), checks read permission on that item, and presigns the `s3Key` stored on it. A client-supplied S3 key is never signed.}}
+- **{{File upload}}**: {{`POST /api/directory/file` presigns an upload under the caller's own tenant prefix (`{tenant}/{NODE_ENV}/files/{path}/{filename}`). The `tenant` field of the request body is ignored.}}
+- **{{Copy}}**: {{`PATCH /api/directory/:id/copy` requires read permission on the source item and rejects a `path` outside the caller's tenant prefix.}}
+
+```jsonc
+// POST /api/directory/file/view
+{
+  "id": "DIRECTORY#tenant-a#01HXXXXXXXXXXXXXXXXXXXXXXX",
+  "filename": "report.pdf"
+}
+```
+
+:::danger {{Breaking Change (v1.8.4)}}
+{{In versions prior to v1.8.4, the directory module took the caller's email from the request, did not compare the item's tenant with the caller's on read, history, restore, rename, move and copy, and presigned S3 URLs for any key or tenant sent by the client. An authenticated user could read another tenant's file records and download or upload files in another tenant's prefix ([GHSA-cqmq-8pr7-47f5](https://github.com/mbc-net/mbc-cqrs-serverless/security/advisories/GHSA-cqmq-8pr7-47f5)).}}
+
+{{Upgrade to v1.8.4 and update clients: send `id` instead of `key` to `POST /api/directory/file/view`, and stop relying on the `email` and `tenant` request fields. Projects scaffolded before v1.8.1 must also apply the [v1.8.1 Cognito app-client fix](/docs/migration/v1.8.1); otherwise a user who can rewrite their own `email` attribute can match another user's permissions within the same tenant.}}
+
+{{See also:}} [{{Changelog v1.8.4}}](/docs/changelog#v184)
+:::
+
 ## {{Creating Folders}} {#creating-folders}
 
 ```typescript
@@ -409,7 +435,7 @@ interface DirectoryCreateDto {
 
 ```typescript
 interface DirectoryUpdateDto {
-  email: string;                    // {{Requester's email for permission check}}
+  email?: string;                   // {{Deprecated and ignored; the caller's email is read from the JWT}}
   name?: string;                    // {{New name (optional)}}
   isDeleted?: boolean;              // {{Deletion flag}}
   attributes?: DirectoryAttributes; // {{Updated attributes}}
@@ -421,7 +447,7 @@ interface DirectoryUpdateDto {
 ```typescript
 interface DirectoryRenameDto {
   name: string;  // {{New name}}
-  email: string; // {{Requester's email for permission check}}
+  email?: string; // {{Deprecated and ignored; the caller's email is read from the JWT}}
 }
 ```
 
@@ -430,7 +456,7 @@ interface DirectoryRenameDto {
 ```typescript
 interface DirectoryMoveDto {
   parentId?: string; // {{Target parent folder ID}}
-  email: string;     // {{Requester's email for permission check}}
+  email?: string;    // {{Deprecated and ignored; the caller's email is read from the JWT}}
 }
 ```
 
@@ -438,9 +464,9 @@ interface DirectoryMoveDto {
 
 ```typescript
 interface DirectoryCopyDto {
-  path: string;       // {{S3 path for the copied file}}
+  path: string;       // {{S3 path for the copied file; must start with the caller's tenant code}}
   parentId?: string;  // {{Target parent folder ID}}
-  email: string;      // {{Requester's email for permission check}}
+  email?: string;     // {{Deprecated and ignored; the caller's email is read from the JWT}}
 }
 ```
 
@@ -448,7 +474,7 @@ interface DirectoryCopyDto {
 
 ```typescript
 interface DirectoryDetailDto {
-  email: string; // {{Requester's email for permission check}}
+  email?: string; // {{Deprecated and ignored; the caller's email is read from the JWT}}
 }
 ```
 
@@ -456,7 +482,7 @@ interface DirectoryDetailDto {
 
 ```typescript
 interface DirectoryUpdatePermissionDto {
-  email: string;     // {{Requester's email for permission check}}
+  email?: string;    // {{Deprecated and ignored; the caller's email is read from the JWT}}
   attributes?: {
     permission?: PermissionDto; // {{New permission settings}}
     inheritance?: boolean;      // {{Whether to inherit parent permissions}}
@@ -485,7 +511,7 @@ interface DirectoryUpdatePermissionDto {
 
 ## {{Multi-tenant Isolation}} {#multi-tenant-isolation}
 
-{{Directories are automatically isolated by tenant through the invoke context:}}
+{{Directories are automatically isolated by tenant through the invoke context. The service compares the tenant in the item's partition key with the caller's tenant on every operation ([details](/docs/directory#authorization)):}}
 
 ```typescript
 @Controller('api/directory')
@@ -498,7 +524,7 @@ export class DirectoryController {
     @DetailKeys() detailDto: DetailDto,
     @Query() queryDto: DirectoryDetailDto,
   ): Promise<DirectoryDataEntity> {
-    // {{Tenant isolation is handled through the pk structure}}
+    // {{The service rejects items of other tenants and reads the caller's email from the JWT}}
     return this.directoryService.findOne(detailDto, { invokeContext }, queryDto);
   }
 }

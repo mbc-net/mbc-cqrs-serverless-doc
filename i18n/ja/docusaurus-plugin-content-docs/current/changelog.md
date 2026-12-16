@@ -18,6 +18,16 @@ MBC CQRS Serverlessのすべての注目すべき変更がここに記録され�
 
 ## 安定版リリース (1.x) {#stable-releases}
 
+## [1.8.4](https://github.com/mbc-net/mbc-cqrs-serverless/releases/tag/v1.8.4) (2026-12-16) {#v184}
+
+### セキュリティ
+
+- **directory:** ディレクトリのすべての操作で、テナント分離と呼び出し元の識別を徹底しました。1.8.3 以前では、認証済みのユーザーが、閲覧を許可されたメールアドレスを指定するだけで他テナントのファイル情報を読めました。また、プライベートバケット内の任意のファイルをダウンロードする署名付き S3 URL や、他テナントの領域にアップロードする署名付き URL も取得できました。すべての操作でテナントとメールアドレスを JWT から取るようにし、他テナントのアイテムを拒否し、呼び出し元がアクセスできるキーにだけ署名するようにしました。 ([詳細を見る](/docs/directory#authorization)) ([GHSA-cqmq-8pr7-47f5](https://github.com/mbc-net/mbc-cqrs-serverless/security/advisories/GHSA-cqmq-8pr7-47f5)) ([PR #537](https://github.com/mbc-net/mbc-cqrs-serverless/pull/537))
+
+### アップグレード時の注意
+
+- ディレクトリのコントローラーを組み込んでいるすべてのアプリケーションは、`@mbc-cqrs-serverless/directory` を 1.8.4 に更新し、クライアントを修正してください。`POST /api/directory/file/view` には S3 の `key` ではなく、ディレクトリアイテムの `id` が必須になりました。リクエストの `email` と `tenant` は無視されます。`RESTRICTED` 権限と `DOMAIN` 権限を判定するには、呼び出し元の JWT に `email` クレームが必要です。v1.8.1 より前に作成したプロジェクトは、[v1.8.1 の Cognito アプリクライアント修正](/docs/migration/v1.8.1)も適用してください。 ([詳細を見る](/docs/directory#authorization))
+
 ## [1.8.3](https://github.com/mbc-net/mbc-cqrs-serverless/releases/tag/v1.8.3) (2026-12-06) {#v183}
 
 ### バグ修正

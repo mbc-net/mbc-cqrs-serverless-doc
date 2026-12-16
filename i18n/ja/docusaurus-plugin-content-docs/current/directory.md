@@ -115,6 +115,32 @@ custom テーブル名を使うにはアプリ側のプロビジョニングが�
 | POST | `/api/directory/file/view` | ファイル閲覧用の署名付きURLを生成 |
 | POST | `/api/directory/file` | ファイルアップロード用の署名付きURLを生成 |
 
+## 認可とテナント分離 {#authorization}
+
+ディレクトリのすべての操作は、認証済みの JWT から呼び出し元を識別します。呼び出し元が誰か、どのテナントにアクセスするかを、リクエストの値で決めることはありません。
+
+- **テナント**: テナントは `getUserContext()` から取得します。パーティションキーが他テナントのものであるアイテムは、読み取りや変更の前に 400 で拒否されます。
+- **メールアドレス**: `RESTRICTED` 権限と `DOMAIN` 権限は、JWT の `email` クレームと照合します。リクエスト DTO の `email` フィールドは非推奨で、無視されます。JWT に `email` クレームがない場合は、`TENANT` 権限だけが一致します。
+- **ファイルの閲覧**: `POST /api/directory/file/view` はディレクトリアイテムの `id`（`{pk}#{sk}`）を受け取り、そのアイテムの読み取り権限を確認したうえで、アイテムに保存された `s3Key` に署名します。クライアントが指定した S3 キーに署名することはありません。
+- **ファイルのアップロード**: `POST /api/directory/file` は、呼び出し元のテナント配下（`{tenant}/{NODE_ENV}/files/{path}/{filename}`）へのアップロード URL に署名します。リクエスト body の `tenant` フィールドは無視されます。
+- **コピー**: `PATCH /api/directory/:id/copy` は、コピー元アイテムの読み取り権限を必要とし、呼び出し元のテナント外の `path` を拒否します。
+
+```jsonc
+// POST /api/directory/file/view
+{
+  "id": "DIRECTORY#tenant-a#01HXXXXXXXXXXXXXXXXXXXXXXX",
+  "filename": "report.pdf"
+}
+```
+
+:::danger 破壊的変更 (v1.8.4)
+v1.8.4 より前のバージョンでは、ディレクトリモジュールは呼び出し元のメールアドレスをリクエストから取得していました。また、読み取り、履歴、復元、名前変更、移動、コピーでアイテムのテナントと呼び出し元のテナントを比較せず、クライアントが指定した任意のキーやテナントに対して署名付き S3 URL を発行していました。そのため、認証済みのユーザーが他テナントのファイル情報を読み、他テナントの領域のファイルをダウンロード・アップロードできました（[GHSA-cqmq-8pr7-47f5](https://github.com/mbc-net/mbc-cqrs-serverless/security/advisories/GHSA-cqmq-8pr7-47f5)）。
+
+v1.8.4 に更新し、クライアントを修正してください。`POST /api/directory/file/view` には `key` ではなく `id` を送り、リクエストの `email` と `tenant` に依存しないようにします。v1.8.1 より前に作成したプロジェクトは、[v1.8.1 の Cognito アプリクライアント修正](/docs/migration/v1.8.1)も適用してください。適用しないと、自分の `email` 属性を書き換えられるユーザーが、同じテナント内の他のユーザーの権限に一致できてしまいます。
+
+関連項目: [変更履歴 v1.8.4](/docs/changelog#v184)
+:::
+
 ## フォルダの作成 {#creating-folders}
 
 ```typescript
@@ -409,7 +435,7 @@ interface DirectoryCreateDto {
 
 ```typescript
 interface DirectoryUpdateDto {
-  email: string;                    // Requester's email for permission check (権限チェック用のリクエスト者のメール)
+  email?: string;                   // 非推奨で、無視されます。呼び出し元のメールアドレスは JWT から取得します
   name?: string;                    // New name (optional) (新しい名前、オプション)
   isDeleted?: boolean;              // Deletion flag (削除フラグ)
   attributes?: DirectoryAttributes; // Updated attributes (更新された属性)
@@ -421,7 +447,7 @@ interface DirectoryUpdateDto {
 ```typescript
 interface DirectoryRenameDto {
   name: string;  // New name (新しい名前)
-  email: string; // Requester's email for permission check (権限チェック用のリクエスト者のメール)
+  email?: string; // 非推奨で、無視されます。呼び出し元のメールアドレスは JWT から取得します
 }
 ```
 
@@ -430,7 +456,7 @@ interface DirectoryRenameDto {
 ```typescript
 interface DirectoryMoveDto {
   parentId?: string; // Target parent folder ID (移動先の親フォルダID)
-  email: string;     // Requester's email for permission check (権限チェック用のリクエスト者のメール)
+  email?: string;    // 非推奨で、無視されます。呼び出し元のメールアドレスは JWT から取得します
 }
 ```
 
@@ -438,9 +464,9 @@ interface DirectoryMoveDto {
 
 ```typescript
 interface DirectoryCopyDto {
-  path: string;       // S3 path for the copied file (コピーファイルのS3パス)
+  path: string;       // コピー先の S3 パス。呼び出し元のテナントコードで始まる必要があります
   parentId?: string;  // Target parent folder ID (移動先の親フォルダID)
-  email: string;      // Requester's email for permission check (権限チェック用のリクエスト者のメール)
+  email?: string;     // 非推奨で、無視されます。呼び出し元のメールアドレスは JWT から取得します
 }
 ```
 
@@ -448,7 +474,7 @@ interface DirectoryCopyDto {
 
 ```typescript
 interface DirectoryDetailDto {
-  email: string; // Requester's email for permission check (権限チェック用のリクエスト者のメール)
+  email?: string; // 非推奨で、無視されます。呼び出し元のメールアドレスは JWT から取得します
 }
 ```
 
@@ -456,7 +482,7 @@ interface DirectoryDetailDto {
 
 ```typescript
 interface DirectoryUpdatePermissionDto {
-  email: string;     // Requester's email for permission check (権限チェック用のリクエスト者のメール)
+  email?: string;    // 非推奨で、無視されます。呼び出し元のメールアドレスは JWT から取得します
   attributes?: {
     permission?: PermissionDto; // New permission settings (新しい権限設定)
     inheritance?: boolean;      // Whether to inherit parent permissions (親の権限を継承するかどうか)
@@ -485,7 +511,7 @@ interface DirectoryUpdatePermissionDto {
 
 ## マルチテナント分離 {#multi-tenant-isolation}
 
-ディレクトリはinvokeコンテキストを通じてテナントごとに自動的に分離されます：
+ディレクトリは、invoke コンテキストによって自動的にテナントごとに分離されます。サービスはすべての操作で、アイテムのパーティションキーに含まれるテナントと呼び出し元のテナントを比較します（[詳細](/docs/directory#authorization)）:
 
 ```typescript
 @Controller('api/directory')
@@ -498,7 +524,7 @@ export class DirectoryController {
     @DetailKeys() detailDto: DetailDto,
     @Query() queryDto: DirectoryDetailDto,
   ): Promise<DirectoryDataEntity> {
-    // Tenant isolation is handled through the pk structure (テナント分離はpk構造を通じて処理されます)
+    // サービスは他テナントのアイテムを拒否し、呼び出し元のメールアドレスを JWT から取得します
     return this.directoryService.findOne(detailDto, { invokeContext }, queryDto);
   }
 }

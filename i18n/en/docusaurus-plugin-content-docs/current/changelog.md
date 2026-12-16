@@ -18,6 +18,16 @@ All notable changes to MBC CQRS Serverless are documented here. This project fol
 
 ## Stable Releases (1.x) {#stable-releases}
 
+## [1.8.4](https://github.com/mbc-net/mbc-cqrs-serverless/releases/tag/v1.8.4) (2026-12-16) {#v184}
+
+### Security
+
+- **directory:** Enforce tenant isolation and caller identity on every directory operation. In 1.8.3 and earlier, an authenticated user could read another tenant's file records by supplying a permitted email address, and obtain presigned S3 URLs to download any file in the private bucket or upload into another tenant's prefix. All operations now take the tenant and email from the JWT, reject items from other tenants, and presign only keys the caller may access. ([See Details](/docs/directory#authorization)) ([GHSA-cqmq-8pr7-47f5](https://github.com/mbc-net/mbc-cqrs-serverless/security/advisories/GHSA-cqmq-8pr7-47f5)) ([PR #537](https://github.com/mbc-net/mbc-cqrs-serverless/pull/537))
+
+### Upgrade Notes
+
+- Every application that mounts the directory controller should upgrade `@mbc-cqrs-serverless/directory` to 1.8.4 and update its clients. `POST /api/directory/file/view` now requires the directory item `id` instead of an S3 `key`; the `email` and `tenant` request fields are ignored; the caller's JWT must contain an `email` claim for `RESTRICTED` and `DOMAIN` permissions. Projects scaffolded before v1.8.1 must also apply the [v1.8.1 Cognito app-client fix](/docs/migration/v1.8.1). ([See Details](/docs/directory#authorization))
+
 ## [1.8.3](https://github.com/mbc-net/mbc-cqrs-serverless/releases/tag/v1.8.3) (2026-12-06) {#v183}
 
 ### Bug Fixes
@@ -214,6 +224,16 @@ All notable changes to MBC CQRS Serverless are documented here. This project fol
 
 ## Stable Releases (1.x) {#stable-releases}
 
+## [1.8.4](https://github.com/mbc-net/mbc-cqrs-serverless/releases/tag/v1.8.4) (2026-12-16) {#v184}
+
+### Security
+
+- **directory:** Enforce tenant isolation and caller identity on every directory operation. In 1.8.3 and earlier, an authenticated user could read another tenant's file records by supplying a permitted email address, and obtain presigned S3 URLs to download any file in the private bucket or upload into another tenant's prefix. All operations now take the tenant and email from the JWT, reject items from other tenants, and presign only keys the caller may access. ([See Details](/docs/directory#authorization)) ([GHSA-cqmq-8pr7-47f5](https://github.com/mbc-net/mbc-cqrs-serverless/security/advisories/GHSA-cqmq-8pr7-47f5)) ([PR #537](https://github.com/mbc-net/mbc-cqrs-serverless/pull/537))
+
+### Upgrade Notes
+
+- Every application that mounts the directory controller should upgrade `@mbc-cqrs-serverless/directory` to 1.8.4 and update its clients. `POST /api/directory/file/view` now requires the directory item `id` instead of an S3 `key`; the `email` and `tenant` request fields are ignored; the caller's JWT must contain an `email` claim for `RESTRICTED` and `DOMAIN` permissions. Projects scaffolded before v1.8.1 must also apply the [v1.8.1 Cognito app-client fix](/docs/migration/v1.8.1). ([See Details](/docs/directory#authorization))
+
 ## [1.8.3](https://github.com/mbc-net/mbc-cqrs-serverless/releases/tag/v1.8.3) (2026-12-06) {#v183}
 
 ### Bug Fixes
@@ -409,6 +429,16 @@ All notable changes to MBC CQRS Serverless are documented here. This project fol
 ---
 
 ## Stable Releases (1.x) {#stable-releases}
+
+## [1.8.4](https://github.com/mbc-net/mbc-cqrs-serverless/releases/tag/v1.8.4) (2026-12-16) {#v184}
+
+### Security
+
+- **directory:** Enforce tenant isolation and caller identity on every directory operation. In 1.8.3 and earlier, an authenticated user could read another tenant's file records by supplying a permitted email address, and obtain presigned S3 URLs to download any file in the private bucket or upload into another tenant's prefix. All operations now take the tenant and email from the JWT, reject items from other tenants, and presign only keys the caller may access. ([See Details](/docs/directory#authorization)) ([GHSA-cqmq-8pr7-47f5](https://github.com/mbc-net/mbc-cqrs-serverless/security/advisories/GHSA-cqmq-8pr7-47f5)) ([PR #537](https://github.com/mbc-net/mbc-cqrs-serverless/pull/537))
+
+### Upgrade Notes
+
+- Every application that mounts the directory controller should upgrade `@mbc-cqrs-serverless/directory` to 1.8.4 and update its clients. `POST /api/directory/file/view` now requires the directory item `id` instead of an S3 `key`; the `email` and `tenant` request fields are ignored; the caller's JWT must contain an `email` claim for `RESTRICTED` and `DOMAIN` permissions. Projects scaffolded before v1.8.1 must also apply the [v1.8.1 Cognito app-client fix](/docs/migration/v1.8.1). ([See Details](/docs/directory#authorization))
 
 ## [1.8.3](https://github.com/mbc-net/mbc-cqrs-serverless/releases/tag/v1.8.3) (2026-12-06) {#v183}
 
