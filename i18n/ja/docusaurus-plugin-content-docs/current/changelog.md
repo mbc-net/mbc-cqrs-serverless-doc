@@ -22,7 +22,7 @@ MBC CQRS Serverlessのすべての注目すべき変更がここに記録され�
 
 ### セキュリティ
 
-- **directory:** ディレクトリのすべての操作で、テナント分離と呼び出し元の識別を徹底しました。1.8.3 以前では、認証済みのユーザーが、閲覧を許可されたメールアドレスを指定するだけで他テナントのファイル情報を読めました。また、プライベートバケット内の任意のファイルをダウンロードする署名付き S3 URL や、他テナントの領域にアップロードする署名付き URL も取得できました。すべての操作でテナントとメールアドレスを JWT から取るようにし、他テナントのアイテムを拒否し、呼び出し元がアクセスできるキーにだけ署名するようにしました。 ([詳細を見る](/docs/directory#authorization)) ([GHSA-cqmq-8pr7-47f5](https://github.com/mbc-net/mbc-cqrs-serverless/security/advisories/GHSA-cqmq-8pr7-47f5)) ([PR #537](https://github.com/mbc-net/mbc-cqrs-serverless/pull/537))
+- **directory:** ディレクトリのすべての操作で、テナント分離と呼び出し元の識別を徹底しました。1.8.3 以前では、認証済みのユーザーが、閲覧を許可されたメールアドレスを指定するだけで他テナントのファイル情報を読めました。また、プライベートバケット内の任意のファイルをダウンロードする署名付き S3 URL や、他テナントの領域にアップロードする署名付き URL も取得できました。すべての操作でテナントとメールアドレスを JWT から取るようにし、他テナントのアイテムを拒否し、呼び出し元がアクセスできるキーにだけ署名するようにしました。 ([詳細を見る](/docs/directory#authorization)) ([GHSA-cqmq-8pr7-47f5](https://github.com/mbc-net/mbc-cqrs-serverless/security/advisories/GHSA-cqmq-8pr7-47f5)) ([PR #537](https://github.com/mbc-net/mbc-cqrs-serverless/pull/537)) 報告: [@kta1kri](https://github.com/kta1kri) / 修正: [@tudang-z](https://github.com/tudang-z)
 
 ### アップグレード時の注意
 
