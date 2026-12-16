@@ -43,15 +43,19 @@ flowchart TB
 
 MCP エンドポイントは、同じアプリコードに転送する場合も、既存 REST とは別の API Gateway の API で公開します。MCP 用の API には独自の CORS 設定・スロットリング・AWS WAF ルール・カスタムドメイン・宛先を設定でき、既存 REST のルートや利用中のクライアントは変わりません。
 
-両方の API が同じアプリを呼び出す場合、API を分けるだけではエンドポイントを分離できません。既存 REST の API は包括ルート（`ANY /{proxy+}`）ですべてのパスを転送するため、MCP 用 API の CORS・スロットリング・AWS WAF ルールを通らずに MCP のパスにも届いてしまいます。そのためモジュールは、API Gateway のイベントの `requestContext.apiId` が `allowedApiIds` に含まれるリクエストだけを受け付け、それ以外には認証の前に HTTP 404 を返します。このオプションがない場合、モジュールは起動しません。ローカル開発では、ローカルのエミュレーターが返す API ID を指定します。
+両方の API が同じアプリを呼び出す場合、API を分けるだけではエンドポイントを分離できません。既存 REST の API は包括ルート（`ANY /{proxy+}`）ですべてのパスを転送するため、MCP 用 API の CORS・スロットリング・AWS WAF ルールを通らずに MCP のパスにも届いてしまいます。そのためモジュールは、API Gateway のイベントの `requestContext.apiId` が `allowedApiIds` に含まれるリクエストだけを受け付けます。`requestContext.apiId` がないリクエストを含め、それ以外には HTTP 404 を返します。モジュールはこの確認を MCP のパスの最初のミドルウェアとして登録するため、認証情報を読むミドルウェアやガードより先に実行され、拒否したリクエストでトークンを照会することはありません。このオプションがない場合、モジュールは起動しません。ローカル開発では、ローカルのエミュレーターが返す API ID を指定します。
 
 ツールが別 API のデータを必要とする場合、呼び出し先 API は自 API 向けに発行された認証情報を検証し、元の利用者が対象テナント・プロジェクト・レコードにアクセスできることを確認します。委任する権限は必要な操作に限定します。委任できない場合はデータを管理する API だけでツールを公開します。共通の管理者資格情報で代理実行すると、利用者にサービスアカウントの権限が及んでしまいます。
+
+委任する認証情報には、トークンの[データ範囲](#token-restrictions)も含めます。呼び出し先の API は、利用者の現在の権限とそのデータ範囲の両方を満たすレコードだけを返します。呼び出し先の API がデータ範囲のキーを適用できない場合、ツールはそのキーを `dataScopeKeys` に宣言してはいけません。これにより、そのキーを持つトークンではモジュールがツールを拒否します。そうしないと、カテゴリー X に限定したトークンでも、利用者がカテゴリー Y を閲覧できる場合は、別 API 経由で Y を読めてしまいます。
 
 ## MCP と REST で共有するアクセストークンの検証結果 {#access-token-contract}
 
 第1段階では、保護対象のエンドポイントごとに、既存の認証方式に対応するプロバイダーと、受け付けるトークンの宛先（audience）を登録します。プロバイダーは検証済みの利用者情報を MCP と REST に共通の型に変換します。認可ポリシーはエンドポイントごとに設定します。
 
 ```typescript
+import type { Request } from 'express'
+
 export interface AccessTokenPrincipal {
   id: string
   audiences: readonly string[]
@@ -92,7 +96,9 @@ export interface AccessTokenPrincipalProvider {
 
 データ範囲のキーと値はアプリが定義します。たとえば `{ categoryIds: ['faq', 'billing'] }` とすると、トークンを2つの記事カテゴリーに限定できます。各ツールは、適用するキーを `dataScopeKeys` で宣言します。トークンのデータ範囲にツールが宣言していないキーが含まれる場合、モジュールはそのツールを `tools/list` に表示せず、呼び出しも HTTP 403 で拒否します。これにより、制限を無視するツールが実行されることはありません。モジュールはデータ範囲をリクエストコンテキストに含めてハンドラーに渡し、クエリサービスはテナント・プロジェクト・公開状態の条件とあわせて DB の条件として適用します。データ範囲外のレコードには、存在しないレコードと同じツールエラーを返します。
 
-その項目でトークンの範囲を狭めないことを表すのは、明示的な null だけです。この場合も利用者の現在の権限は適用されます。保存済みの許可情報で `allowedTools` や `dataScope` が欠落している場合、空の一覧や空のオブジェクトの場合、データ範囲のキーの値が空の一覧の場合、検証器は不正なレコードとして 401 を返します。これらを「制限なし」と扱うと、たとえばクエリビルダーが空の `IN ()` 条件を取り除いたときに、制限が外れてしまいます。発行時にも同じ値は HTTP 400 で拒否します。レコードに必須の項目は、許可情報の形式バージョンで定めます。この版を有効にする前に、試験導入で発行した MCP 用の許可情報を明示的な null で書き換えるか、失効させて新しいトークンを発行します。
+その項目でトークンの範囲を狭めないことを表すのは、明示的な null だけです。この場合も利用者の現在の権限は適用されます。現在の形式バージョンで保存された許可情報で、`allowedTools` や `dataScope` が欠落している場合、空の一覧や空のオブジェクトの場合、データ範囲のキーの値が空の一覧の場合、検証器は不正なレコードとして 401 を返します。これらを「制限なし」と扱うと、たとえばクエリビルダーが空の `IN ()` 条件を取り除いたときに、制限が外れてしまいます。発行時にも同じ値は HTTP 400 で拒否します。
+
+項目が欠落している場合の解釈は、許可情報の形式バージョンで決まります。これらの項目ができる前に書かれたレコードは範囲を絞れないため、検証器は両方の項目を null として扱います。確認済みの移行前のレコードと、以前の新形式の許可情報がこれに当たります。項目の欠落を不正とするのは、`allowedTools` と `dataScope` を定義した形式バージョンの許可情報だけです。そのため既存の REST 用トークンは従来のルートで引き続き使え、範囲の絞り込みの規則は新しい形式で発行したトークンにだけ適用されます。
 
 `allowedTools` のツール名は、トークンの宛先のエンドポイントに登録されたツールを指します。`allowedTools` と複数の宛先を同時に指定した発行要求は HTTP 400 で拒否します。
 
@@ -115,6 +121,7 @@ export interface AccessTokenPrincipalProvider {
 | 利用者の有効なトークン数がすでに上限に達している | 409 |
 
 - アプリは、利用者が発行するトークンに制限を設定します。たとえば、有効期限の上限、1人あたりの有効なトークン数の上限、利用者が要求できる宛先です。管理者向けエンドポイントの宛先は利用者自身では発行できず、管理者が付与します。
+- 同時に要求されても上限を超えないよう、有効なトークン数の確認と新しいトークンの保存は1回の条件付き書き込みで行います。たとえば DynamoDB の `TransactWriteItems` で、トークンのレコードを書き込むと同時に、利用者ごとのカウンターが上限未満であることを条件にカウンターを増やします。失効時は失効の書き込みと同じトランザクションでカウンターを減らし、期限切れのトークンは定期的な後処理でカウンターを減らします。後処理が実行されるまでは、期限切れのトークンも上限の計算に含まれます。
 - トークンの値は発行時に一度だけ表示します。トークン一覧には名前・宛先・制限・作成日時・有効期限・最終利用日時を表示し、トークンの値は表示しません。
 - 利用者が一覧表示・失効できるのは自分のトークンだけです。ほかの利用者のトークンを指定した要求には 404 を返します。
 - 管理者は、自分が管理するテナント向けに発行されたトークンを失効できます。利用者がテナントやプロジェクトから外れた場合は、トークンが失効される前でも、次のリクエストから権限の確認で拒否されます。
@@ -124,9 +131,9 @@ export interface AccessTokenPrincipalProvider {
 
 #### Cognito で MCP をアクセストークンの宛先に指定する {#cognito-mcp-audience}
 
-Cognito 連携では、MCP クライアントが OAuth の認可要求とトークン要求の両方で、同じ正規リソース URI を `resource` に指定します。MCP の保護リソースメタデータとエンドポイントの宛先設定にも、同じ URI を使います。たとえば、一般用には `https://mcp.example.com`、管理用には `https://admin-mcp.example.com` を設定します。各エンドポイントで署名・発行者・有効期限・`token_use=access` を検証し、署名済みの `aud` がそのエンドポイントの設定 URL と完全一致することを確認します。宛先が一致した後も、認可ポリシーで利用者の現在の権限を確認します。 [Cognito の resource パラメーター](https://docs.aws.amazon.com/cognito/latest/developerguide/authorization-endpoint.html)
+Cognito 連携では、MCP クライアントが OAuth の認可要求とトークン要求の両方で、同じ正規リソース URI を `resource` に指定します。MCP の保護リソースメタデータとエンドポイントの宛先設定にも、同じ URI を使います。たとえば、一般用には `https://mcp.example.com`、管理用には `https://admin-mcp.example.com` を設定します。各エンドポイントで署名・発行者・有効期限・`token_use=access` を検証し、署名済みの `aud` がそのエンドポイントの設定 URL と完全一致することを確認します。宛先が一致した後も、モジュールが利用者の現在の権限を確認します。 [Cognito の resource パラメーター](https://docs.aws.amazon.com/cognito/latest/developerguide/authorization-endpoint.html)
 
-Cognito のアクセストークンは、カスタムスコープを `<リソースサーバーの識別子>/<スコープ>` の形式（例: `https://mcp.example.com/read`）で持ちます。プロバイダーは、識別子がエンドポイントの宛先と一致するスコープだけを残し、識別子とスラッシュを除いた残り（`read` など）を `scopes` に渡します。ほかのリソースサーバーのスコープや `openid` などの OpenID のスコープは除外します。Cognito のアクセストークンには範囲の絞り込みがないため、プロバイダーは `allowedTools` と `dataScope` を null にします。 [Cognito のリソースサーバーとスコープ](https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools-define-resource-servers.html)
+Cognito のアクセストークンは、カスタムスコープを `<resource server identifier>/<scope>`（リソースサーバーの識別子とスコープ）の形式（例: `https://mcp.example.com/read`）で持ちます。プロバイダーは、識別子がエンドポイントの宛先と一致するスコープだけを残し、識別子とスラッシュを除いた残り（`read` など）を `scopes` に渡します。ほかのリソースサーバーのスコープや `openid` などの OpenID のスコープは除外します。Cognito のアクセストークンには範囲の絞り込みがないため、プロバイダーは `allowedTools` と `dataScope` を null にします。 [Cognito のリソースサーバーとスコープ](https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools-define-resource-servers.html)
 
 MCP 専用ルートで API Gateway の JWT オーソライザーを使用する場合は、その宛先にも同じリソース URL を設定します。API Gateway は `aud` がないときに `client_id` を照合することがあります。ゲートウェイを通過しても、MCP の検証器は `aud` の欠落・不一致を 401 とします。有効なアプリクライアント ID や ID トークンだけでは MCP の認証を通過できません。 [API Gateway の JWT 検証](https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-jwt-authorizer.html)
 
@@ -145,49 +152,46 @@ McpModule.register({
   imports: [KnowledgeModule],
   tools: [SearchKnowledgeTool, GetKnowledgeTool],
   audience: 'https://mcp.example.com',
-  allowedApiIds: [process.env.MCP_API_ID], // The dedicated MCP API only (MCP 専用 API のみ)
+  allowedApiIds: [requiredEnv('MCP_API_ID')], // The dedicated MCP API only. Throws at startup if unset. (MCP 専用 API のみ。未設定なら起動時に例外)
   principalProvider: KnowledgePatPrincipalProvider,
-  roleResolver: KnowledgeRoleResolver, // Used by the default access policy (標準の認可ポリシーが使用)
+  roleResolver: KnowledgeRoleResolver,
 })
 ```
 
 ### インターフェース（仮） {#interfaces}
 
-ツール、認可ポリシー、ロールのリゾルバーは次のインターフェースを実装します。名前と項目は仮のものです。
+ツール、ロールのリゾルバー、任意の認可ポリシーは次のインターフェースを実装します。名前と項目は仮のものです。
 
 ```typescript
+import type { ModuleMetadata, Type } from '@nestjs/common'
+
+export type JsonSchema = Readonly<Record<string, unknown>> // A JSON Schema object (JSON Schema のオブジェクト)
+
 export interface McpModuleOptions {
   path: string
   allowedOrigins: readonly string[]
   allowedApiIds: readonly string[] // API Gateway API IDs allowed to reach the endpoint (エンドポイントへの到達を許可する API Gateway の API ID)
+  originHeader?: { name: string; secretArn: string } // Secret header set by CloudFront. Required behind CloudFront. (CloudFront が付ける秘密ヘッダー。CloudFront を使う場合は必須)
   imports?: ModuleMetadata['imports']
-  tools: readonly Type<McpToolDefinition>[]
+  tools: readonly Type<McpToolDefinition>[] // Tool classes, resolved as providers (プロバイダーとして解決されるツールのクラス)
   audience: string
   principalProvider: Type<AccessTokenPrincipalProvider>
-  roleResolver?: Type<McpRoleResolver> // Required for the default access policy (標準の認可ポリシーで必須)
-  accessPolicy?: Type<McpAccessPolicy> // Replaces the default policy. Cannot be combined with roleResolver. (標準のポリシーを置き換える。roleResolver と同時に指定不可)
+  roleResolver: Type<McpRoleResolver> // Always used for membership and roles (所属とロールの確認に常に使用)
+  accessPolicy?: Type<McpAccessPolicy> // Optional extra checks that can only deny (拒否だけができる任意の追加確認)
 }
 
+// Built by the module. Handlers and policies receive it read-only. (モジュールが作成し、ハンドラーとポリシーには読み取り専用で渡す)
 export interface McpRequestContext {
-  requestId: string
-  tenantCode: string // Taken from the URL after authorization (認可後に URL から取得)
-  projectCode: string // Taken from the URL after authorization (認可後に URL から取得)
-  principal: AccessTokenPrincipal // Verified caller (検証済みの利用者)
-  roles: readonly string[] // Current roles resolved for this request (このリクエストで取得した現在のロール)
-}
-
-export interface McpAccessRequest {
-  requestId: string
-  principal: AccessTokenPrincipal // Verified caller (検証済みの利用者)
-  tenantCode: string
-  projectCode: string
-  method: string // Validated JSON-RPC method, for example tools/call (検証済みの JSON-RPC メソッド。例: tools/call)
-  tool?: McpToolDefinition // Registered tool, for tools/call only (登録済みツール。tools/call のみ)
+  readonly requestId: string
+  readonly tenantCode: string // Taken from the URL (URL から取得)
+  readonly projectCode: string // Taken from the URL (URL から取得)
+  readonly principal: AccessTokenPrincipal // Verified caller, including dataScope (dataScope を含む検証済みの利用者)
+  readonly roles: readonly string[] // Current roles resolved for this request (このリクエストで取得した現在のロール)
 }
 
 export interface McpAccessPolicy {
-  // Return the context, or throw UnauthorizedException or ForbiddenException (コンテキストを返すか、UnauthorizedException / ForbiddenException を送出)
-  authorize(access: McpAccessRequest): Promise<McpRequestContext>
+  // Runs after the module’s checks pass. Return false to deny with 403. (モジュールの確認を通過した後に実行。false を返すと 403 で拒否)
+  canAccess(method: string, context: McpRequestContext): Promise<boolean>
   canUseTool(tool: McpToolDefinition, context: McpRequestContext): Promise<boolean>
 }
 
@@ -217,36 +221,39 @@ export interface McpToolDefinition<I = unknown, O = unknown> {
 }
 ```
 
-モジュールは、ツール名の重複、`read` 以外の操作区分、空の `requiredScopes`、空の `allowedApiIds` を起動時に拒否します。呼び出せるのは登録済みのハンドラーだけです。
+モジュールは、ツール名の重複、`read` 以外の操作区分、空の `requiredScopes`、`roleResolver` の未指定、空または空文字や文字列以外の値を含む `allowedApiIds` を起動時に拒否します。呼び出せるのは登録済みのハンドラーだけです。
 
-### 標準の認可ポリシー {#default-access-policy}
+### アクセスの確認 {#default-access-policy}
 
-認可は2段階で行います。モジュールが常にトークンの許可範囲を適用し、その後に認可ポリシーが利用者の所属とロールを確認します。認可ポリシーでトークンの確認を無効にすることはできません。
+必須の確認はすべてモジュール自身が行います。任意の認可ポリシーは確認を追加できますが、外したり緩めたりすることはできません。
 
 1. モジュールはトークンのテナント・プロジェクトの制限を URL と照合し、一致しない場合は 403 を返します。
-2. `DefaultMcpAccessPolicy.authorize` は `McpRoleResolver` から、そのテナント・プロジェクトでの利用者の所属と現在のロールを取得します。所属していない利用者には 403 を返します。障害と権限不足を区別できるよう、取得に失敗した場合は 403 ではなく 5xx を返します。
-3. モジュールは、次の条件をすべて満たすツールだけを許可します。トークンの `allowedTools` が null またはそのツール名を含むこと、トークンが `requiredScopes` のスコープをすべて持つこと、トークンのデータ範囲のキーがすべてツールの `dataScopeKeys` に含まれることです。その後、`canUseTool` が `requiredRoles` のいずれかのロールを要求します。
+2. モジュールは `McpRoleResolver` から、そのテナント・プロジェクトでの利用者の所属と現在のロールを取得します。所属していない利用者には 403 を返します。障害と権限不足を区別できるよう、取得に失敗した場合は 403 ではなく 503 を返します。
+3. モジュールは、次の条件をすべて満たすツールだけを許可します。トークンの `allowedTools` が null またはそのツール名を含むこと、トークンが `requiredScopes` のスコープをすべて持つこと、トークンのデータ範囲のキーがすべてツールの `dataScopeKeys` に含まれること、利用者が `requiredRoles` のいずれかのロールを持つことです。
+4. `accessPolicy` を設定した場合、モジュールはその後、リクエストについて `canAccess` を、手順 3 を通過した各ツールについて `canUseTool` を呼び出します。false が返ると 403 で拒否します。モジュールがすでに拒否したリクエストやツールについてはポリシーを呼び出さないため、ポリシーで許可を広げることはできません。
 
-`accessPolicy` を省略した場合は `DefaultMcpAccessPolicy` が使われます。独自の `accessPolicy` が置き換えるのは、所属とロールの確認（手順 2 と、手順 3 の `requiredRoles` の確認）だけで、拒否する範囲を広げることしかできません。`accessPolicy` も `roleResolver` も指定しない場合と、両方を指定した場合、モジュールは起動しません。
+モジュールは URL・検証済みの利用者情報・リゾルバーの結果から `McpRequestContext` を作成し、ポリシーとハンドラーに読み取り専用で渡します。ハンドラーとクエリサービスが使うテナント・プロジェクト・利用者情報・ロール・データ範囲を、ポリシーが変更することはできません。
 
-リゾルバーはリクエストのたびに所属とロールを取得し、発行時にトークンへ記録されたロールは信頼しません。PAT には `custom:roles` や `custom:groups` のクレームがないため、PAT の場合は所有者の直接のロールとグループを、アプリの利用者情報から利用者 ID で取得します。グループとロールの対応には同じ[グループロールのリゾルバー](/docs/authentication#group-based-roles)を使い、ロール名は REST ルートの `@Roles` と同じものを使います。Cognito のアクセストークンの場合は、検証済みのクレームを使えます。
+リゾルバーは、リクエストのたびにアプリの権限情報から利用者 ID で所属とロールを取得します。Cognito のアクセストークンの `custom:roles`・`custom:groups`・`cognito:groups` のクレームなど、トークンに含まれるロールやグループは使いません。これらはトークンの有効期限まで発行時の値のままだからです。PAT にはそもそもこうしたクレームがありません。グループとロールの対応には同じ[グループロールのリゾルバー](/docs/authentication#group-based-roles)を使い、ロール名は REST ルートの `@Roles` と同じものを使います。これにより、外したロールは PAT でも Cognito のトークンでも次のリクエストから反映されます。
 
 MCP エンドポイントでは、`CROSS_TENANT_ROLES` によるテナントをまたぐアクセスを認めません。`system_admin` を持つ利用者も、URL のテナントとプロジェクトに所属している必要があります。[`system_admin` のバイパス](/docs/authentication#system-admin-bypass)は `requiredRoles` の判定にだけ適用され、所属の確認や、トークンの宛先・スコープ・ツールの一覧・データ範囲の制限を回避することはできません。
 
 ## リクエストの処理 {#request-handling}
 
-モジュールは MCP エンドポイントへの各リクエストを次の順に処理します。いずれかの段階で失敗した場合、ツールを実行する前にリクエストを終了します。
+モジュールは MCP エンドポイントへの各リクエストを次の順に処理します。いずれかの段階で失敗した場合、ツールを実行する前にリクエストを終了します。途中の段階で終了したリクエストを含め、すべてのリクエストについて[監査ログ](#operations)を記録します。
 
-1. **入口**: `requestContext.apiId` が `allowedApiIds` に含まれない場合は HTTP 404 を返します。これにより、既存 REST の API から包括ルート経由でエンドポイントに届くことを防ぎます。
-2. **メソッド**: POST のみ受け付けます。旧版のプロトコルでストリームやセッションに使われていた GET と DELETE には HTTP 405 を返します。
+1. **入口**: `requestContext.apiId` があり、かつ `allowedApiIds` に含まれる場合を除き、HTTP 404 を返します。これにより、既存 REST の API から包括ルート経由でエンドポイントに届くことを防ぎます。`originHeader` を設定した場合は、そのヘッダーが秘密の値で付いていないリクエストにも 404 を返します。比較は一定時間で行い、秘密の値はモジュールの起動時に AWS Secrets Manager から読み込みます。
+2. **メソッド**: POST のみ受け付けます。旧版のプロトコルでストリームやセッションに使われていた GET と DELETE を含め、それ以外のメソッドには HTTP 405 を返します。
 3. **Origin**: アプリは許可するブラウザーのオリジンを `allowedOrigins` に指定します。Origin ヘッダーがある場合はスキーム・ホスト・ポートの一致を必須とし、不正値や許可外の値には HTTP 403 を返します。Origin を送らない CLI にも同じ認証・認可を適用します。
 4. **プロトコルヘッダー**: [プロトコルへの準拠](#protocol-compliance)に記載のヘッダーをリクエストボディと照合します。以降の段階では検証済みの値だけを使います。
-5. **認証**　[アクセストークンの共通仕様](#access-token-contract)に従い、リクエストごとに利用者を特定してエンドポイントの宛先を照合します。検証済みの利用者情報を認可ポリシーに渡します。
-6. **認可**: [標準の認可ポリシー](#default-access-policy)に記載のとおり、モジュールがトークンの許可範囲を、認可ポリシーが利用者の所属と現在のロールを確認します。拒否した場合は HTTP 403 を返します。ツール一覧の取得と呼び出しを含め、すべてのメソッドで両方の確認を実行します。
-7. **実行**: モジュールは入力をツールのスキーマで検証し、認可済みコンテキストをクライアント引数とは別にハンドラーへ渡します。ハンドラーはトークンのデータ範囲を含むコンテキストをクエリサービスに渡し、クエリサービスはレコード取得時にその条件を適用します。
-8. **結果**: モジュールは出力をツールのスキーマで検証し、ハンドラーのエラーをツールエラーに変換し、[監査ログ](#operations)を記録します。
+5. **認証**: [アクセストークンの共通仕様](#access-token-contract)に従い、リクエストごとに利用者を特定してエンドポイントの宛先を照合します。
+6. **認可**: ツール一覧の取得と呼び出しを含め、すべてのメソッドで[アクセスの確認](#default-access-policy)を行います。拒否した場合は HTTP 403、リゾルバーの障害時は HTTP 503 を返します。
+7. **実行**: モジュールは入力をツールのスキーマで検証し、読み取り専用のコンテキストをクライアント引数とは別にハンドラーへ渡します。ハンドラーは `context.principal.dataScope` を含むコンテキストをクエリサービスに渡し、クエリサービスはレコード取得時にその条件を適用します。
+8. **結果**: モジュールは出力をツールのスキーマで検証し、結果を返します。
 
-`tools/list` では、このエンドポイントの登録ツールごとにツールの確認と `canUseTool` を評価し、許可された定義だけを返します。`tools/call` では同じ登録先からツール名を解決し、一覧を経由しない呼び出しでも、実行直前に同じ確認で利用者の現在の権限を照合します。明示的な許可がない操作は拒否します。対象レコードの閲覧権限はクエリサービスでも確認します。権限によって変わる一覧は共有キャッシュに保存しません。 [MCP のツール一覧と権限](https://modelcontextprotocol.io/specification/2026-07-28/server/tools#capabilities)
+モジュールは、想定内のツールエラーと障害を区別します。入力エラーや、存在しない・範囲外のレコードは想定内のツールエラーとし、`isError: true` のツール結果を HTTP 200 で返します。ハンドラーの例外、DB のエラー、出力のスキーマ検証の失敗、ツールのタイムアウトは障害とします。障害には内部の詳細を含めずに、JSON-RPC エラー `-32603`（内部エラー）付きの HTTP 500 を、タイムアウトの場合は HTTP 504 を返します。モジュールは元の例外をスタックトレースとともに、リクエスト ID・ツール名と合わせて error レベルでログに記録します。これにより、障害は 5xx のアラームで検知され、ログで原因を追跡できます。
+
+`tools/list` では、このエンドポイントの登録ツールごとにツールの確認を行い、許可された定義だけを返します。`tools/call` では同じ登録先からツール名を解決し、一覧を経由しない呼び出しでも、実行直前に同じ確認で利用者の現在の権限を照合します。未登録のツール名には、利用者が使えないツールと同じ HTTP 403 を返し、どのツールが存在するかを応答から推測できないようにします。明示的な許可がない操作は拒否します。対象レコードの閲覧権限はクエリサービスでも確認します。権限によって変わる一覧は共有キャッシュに保存しません。 [MCP のツール一覧と権限](https://modelcontextprotocol.io/specification/2026-07-28/server/tools#capabilities)
 
 ### プロトコルへの準拠 {#protocol-compliance}
 
@@ -282,11 +289,11 @@ Lambda 構成では、MCP 専用 HTTP API の転送先を、その利用者区�
 
 図の構成で公開 MCP の通信を検査する場合は、HTTP API の手前にある CloudFront ディストリビューションに AWS WAF のウェブ ACL を関連付けます。マネージドルールは条件に合うリクエストを遮断し、レートベースのルールは MCP ルートへの過剰なアクセスを制限できます。API Gateway でウェブ ACL を直接関連付けられるのは REST API のステージです。既存の Application Load Balancer にもリージョンのウェブ ACL を関連付けられます。 [AWS WAF が保護できるリソース](https://docs.aws.amazon.com/waf/latest/developerguide/how-aws-waf-works-resources.html) · [API Gateway のセキュリティ機能](https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-vs-rest.html)
 
-オリジンにはカスタムドメインを使い、既定の `execute-api` エンドポイントを無効化します。各 MCP POST が指定のディストリビューションを経由したことも検証します。たとえば、CloudFront が付けるオリジン用の秘密ヘッダーをアプリがツール実行前に照合します。利用者の `Authorization`、`Origin`、MCP ヘッダー、CORS プリフライト用ヘッダーを転送し、MCP ルートでは POST と OPTIONS を通してキャッシュを無効にします。通過した POST にも利用者認証とツール認可を適用します。 [CloudFront のオリジン用ヘッダー](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/add-origin-custom-headers.html)
+オリジンにはカスタムドメインを使い、既定の `execute-api` エンドポイントを無効化します。各 MCP POST が指定のディストリビューションを経由したことも検証します。CloudFront がオリジン用の秘密ヘッダーを付けるように設定し、その値を AWS Secrets Manager に保存して `originHeader` を設定します。これにより、ヘッダーのないリクエストはモジュールの入口の段階で拒否されます。利用者の `Authorization`、`Origin`、MCP ヘッダー、CORS プリフライト用ヘッダーを転送し、MCP ルートでは POST と OPTIONS を通してキャッシュを無効にします。通過した POST にも利用者認証とツール認可を適用します。 [CloudFront のオリジン用ヘッダー](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/add-origin-custom-headers.html)
 
 ### 応答形式とタイムアウト {#responses-and-timeouts}
 
-Lambda のアダプターは応答全体をバッファするため、Server-Sent Events を使っても逐次には届きません。すべてのリクエストに `Content-Type: application/json` で応答します。ツールのタイムアウトは API Gateway の統合タイムアウト（30 秒）より短く設定し、超過時はツールエラーを返します。
+Lambda のアダプターは応答全体をバッファするため、Server-Sent Events を使っても逐次には届きません。すべてのリクエストに `Content-Type: application/json` で応答します。ツールのタイムアウトは API Gateway の統合タイムアウト（30 秒）より短く設定し、超過時は[リクエストの処理](#request-handling)に記載のとおり HTTP 504 を返します。
 
 ## 組み込み例 {#first-integration}
 
@@ -319,8 +326,8 @@ Lambda のアダプターは応答全体をバッファするため、Server-Sen
 
 - アプリは MCP の各リクエストで、ほかの認証処理より前に PAT を検証します。失効状態を保存するリージョンの DynamoDB テーブルを主キーで照会し、GetItem に `ConsistentRead: true` を指定して、ハッシュ・有効期限・失効状態を確認します。
 - 失効 API は書き込み完了後にだけ成功を返すため、失効したトークンによる次のリクエストは失敗します。
-- 既存のスコープ判定のガードは、リクエストのパスではなくサーバーが付与したルートメタデータで MCP エンドポイントを識別します。途中で許可を返さず、テナントの制約と PAT のプロジェクト制約を引き続き適用します。ツールを使えるかどうかは、このガードではなく、[標準の認可ポリシー](#default-access-policy)に記載のモジュールの確認で決まります。
-- 認可ポリシーは検証済みの PAT の利用者情報と現在のプロジェクト権限を使い、検証済みの PAT 情報がないリクエストは拒否します。ツール呼び出しでは登録済みの読み取りツールであることも確認します。REST には既存のメソッド判定を適用します。
+- 既存のスコープ判定のガードは、リクエストのパスではなくサーバーが付与したルートメタデータで MCP エンドポイントを識別します。途中で許可を返さず、テナントの制約と PAT のプロジェクト制約を引き続き適用します。ツールを使えるかどうかは、このガードではなく、モジュールの[アクセスの確認](#default-access-policy)で決まります。
+- モジュールのアクセスの確認では、検証済みの PAT の利用者情報と現在のプロジェクト権限を使い、検証済みの PAT 情報がないリクエストは拒否します。ツール呼び出しでは登録済みの読み取りツールであることも確認します。REST には既存のメソッド判定を適用します。
 
 新形式の発行を有効にする前に、同じ PAT を受け付ける全 API の全稼働バージョンに、新形式の読み取りと宛先照合を配備し、旧 PAT を許可する既存 REST ルートを明示します。旧レコードの識別には、切り替え前の発行日時など信頼できる発行情報を使います。MCP を利用する場合は宛先を明示したトークンを新規発行します。発行開始後は、トークンが有効な間この照合を維持します。
 
@@ -353,29 +360,29 @@ class KnowledgePatPrincipalProvider implements AccessTokenPrincipalProvider {
 
 | 項目 | 要件 |
 | --- | --- |
-| 監査ログ | リクエストごとに、リクエスト ID、利用者、テナント、プロジェクト、メソッド、ツール名、結果、処理時間を構造化ログで1件記録します。トークン、検索語、記事本文は記録しません。検索語の代わりに、検索語の長さと結果件数を記録します。 |
+| 監査ログ | 拒否したリクエストを含め、リクエストごとに、リクエスト ID、利用者（特定できた場合）、テナント、プロジェクト、メソッド、ツール名、結果、HTTP ステータス、リクエストを終了した段階、処理時間を構造化ログで1件記録します。障害の場合はエラーの種類も記録します。トークン、検索語、記事本文は記録しません。検索語の代わりに、検索語の長さと結果件数を記録します。 |
 | ログの保存 | アプリの CloudWatch Logs のロググループを使い、保持期間はインフラのコードで設定します。 |
-| メトリクスとアラーム | ツールごとのリクエスト数、エラー数、処理時間を出力し、5xx 応答と認証失敗の増加でアラームを上げます。 |
+| メトリクスとアラーム | ツールごとのリクエスト数、想定内のツールエラー数、障害数、タイムアウト数、処理時間を出力し、5xx 応答・障害・タイムアウト・認証失敗の増加でアラームを上げます。 |
 | レート制限 | MCP 専用の HTTP API にステージ単位のスロットリングを設定します。トークン単位の制限は第1段階では対象外です。 |
 | トークンの運用 | 利用者が発行するトークンの上限、利用者による更新と失効の手順、漏えいしたトークンを管理者が失効する手順を文書化します。 |
 
 ## 導入順序と受け入れ条件 {#acceptance}
 
-1. まずモジュールと `search_knowledge` を実装し、試行クライアントから 2026-07-28 版のプロトコルと PAT を使って、ツール一覧の取得と検索が成功することを確認します。期限切れのトークンと所属解除後の利用者は次の呼び出しで拒否します。 有効な PAT で `tools/list` と `tools/call` の成功を確認し、失効 API が成功を返した直後に同じ PAT で両方を再実行します。テストに待機やリトライを入れず、どちらもツール実行前に認証が拒否されることを確認します。 HTTP 結合テストでは、各リクエストで PAT 検証が1回だけ行われ、認可ポリシーに検証済みの PAT の利用者情報が渡ることも確認します。
-2. プロトコルの処理を検証します。`Mcp-Method` または `Mcp-Name` がボディと異なるリクエストは `HeaderMismatch` 付きの 400、`MCP-Protocol-Version` がない、または未対応の版のリクエストは 400、GET と DELETE は 405 になることを確認します。
+1. まずモジュールと `search_knowledge` を実装し、試行クライアントから 2026-07-28 版のプロトコルと PAT を使って、ツール一覧の取得と検索が成功することを確認します。期限切れのトークンと所属解除後の利用者は次の呼び出しで拒否します。 有効な PAT で `tools/list` と `tools/call` の成功を確認し、失効 API が成功を返した直後に同じ PAT で両方を再実行します。テストに待機やリトライを入れず、どちらもツール実行前に認証が拒否されることを確認します。 HTTP 結合テストでは、各リクエストで PAT 検証が1回だけ行われ、ロールのリゾルバーとハンドラーのコンテキストに検証済みの PAT の利用者情報が渡ることも確認します。
+2. プロトコルの処理を検証します。`Mcp-Method` または `Mcp-Name` がボディと異なるリクエストは `HeaderMismatch` 付きの 400、`MCP-Protocol-Version` がない、または未対応の版のリクエストは 400、GET・DELETE・PUT・PATCH は 405 になることを確認します。
 3. 次に `get_knowledge` を追加し、別テナント、同一テナントの別プロジェクト、下書き記事を使って検証します。両プロジェクトに所属する利用者でも、検索と ID による詳細取得の両方で、接続先 URL のプロジェクトの記事だけを取得できることを確認します。 未編集の公開記事について、検索・詳細の両方で出力スキーマ検証に成功し、`updatedAt` が作成日時と一致することを確認します。編集後は両方が記録された更新日時を返すことも確認します。
 4. 許可元の認証済みクライアントと Origin のない認証済み CLI は利用できます。許可外・不正な Origin はツール実行前に 403 とし、Origin を省略しても無効なトークンの認証が失敗することを確認します。 デプロイ済みの MCP 専用 HTTP API に対し、API と異なる許可済みオリジンのブラウザーから MCP ヘッダー付きで検索します。OPTIONS が成功し、認証付き POST が続き、ブラウザーの JavaScript で検索結果を読めることを確認します。許可外のオリジンからのプリフライトには `Access-Control-Allow-Origin` ヘッダーが返らないことも確認します。
-5. A・B 両プロジェクトのメンバーに、A 限定の MCP 用読み取り PAT を発行します。A では一覧と検索が成功し、B では一覧を経由しない直接呼び出しを含めて 403 になることを確認します。未登録ツールは拒否します。REST の書き込み制限は、宛先が一致する REST 用読み取り PAT で検証します。
-6. 利用者自身に MCP 用トークンを発行させます。`search_knowledge` に限定したトークンでは一覧にそのツールだけが表示され、`get_knowledge` を直接呼び出すと 403 になることを確認します。カテゴリー X に限定したトークンでは、検索結果にカテゴリー Y の記事が含まれず、カテゴリー Y の記事 ID を指定すると存在しない場合と同じツールエラーになることを確認します。利用者がカテゴリー X の閲覧権限を失った後は、再発行しなくても同じトークンで X の記事を取得できなくなることも確認します。 発行要求の表の各応答を確認します。利用者の現在の権限外のプロジェクト・ツール・カテゴリーと管理者向けの宛先は 403、空のツール一覧やデータ範囲、未定義のデータ範囲のキー、上限を超える有効期限は 400、有効なトークン数の上限を超える要求は 409 になることを確認します。テナントとプロジェクトを指定しない利用者自身の発行要求は 400 で拒否します。トークン一覧にトークンの値が含まれないことを確認します。利用者が自分のトークンを失効でき、ほかの利用者のトークンの一覧表示や失効の要求は 404 になることを確認します。利用者本人またはそのテナントの管理者が失効した直後のリクエストは 401 になり、別のテナントの管理者は失効できないことも確認します。
-7. `requiredScopes` のないツールがある場合、`allowedApiIds` がない場合、`accessPolicy` と `roleResolver` のどちらもない場合と両方ある場合に、起動に失敗することを確認します。`DefaultMcpAccessPolicy` で、1つのツールに限定した `system_admin` のトークンではほかのツールを呼び出せないことを確認します。ツールが宣言していないキーをデータ範囲に持つトークンでは、そのツールが一覧に表示されず、直接呼び出すと 403 になることを確認します。プロジェクトに所属していない `system_admin` と、範囲を絞っていない有効なトークンを持つ非所属の利用者は、どちらも `tools/list` で 403 になることを確認します。ロールの取得に失敗した場合は 5xx になり、ハンドラーが実行されないことを確認します。すべてを許可する独自の認可ポリシーを使っても、トークンの `allowedTools` やスコープの範囲外のツールは呼び出せないことを確認します。
-8. `allowedTools` や `dataScope` が欠落した許可情報、空の一覧や空のオブジェクトを設定した許可情報、`{ categoryIds: [] }` を設定した許可情報を保存し、いずれも `tools/list` と `tools/call` で検証器が 401 を返すことを確認します。範囲を絞った MCP 用トークンが REST ルートで 401 になることを確認します。既存 REST の API 経由で MCP のパスに有効な MCP の POST を送り、PAT を照会せずに認証の前で HTTP 404 になることを確認します。
-9. 21 件以上が一致するデータで、件数省略時の DB 取得は最大 10 行、1 件指定なら最大 1 行になることを確認します。0、21、小数は DB 照会前に拒否します。補助平面の文字を含む抜粋・本文で、上限ちょうどと超過時の長さ、切り詰めフラグ、全文への参照先を確認します。 空文字と空白だけの検索語は入力エラーとなり、ナレッジ DB への照会が0回であることを確認します。前後に空白がある語は空白を除いた語と同じ結果になり、有効な語で一致がなければ空の一覧になることも検証します。
+5. A・B 両プロジェクトのメンバーに、A 限定の MCP 用読み取り PAT を発行します。A では一覧と検索が成功し、B では一覧を経由しない直接呼び出しを含めて 403 になることを確認します。未登録のツール名には、利用者が使えないツールと同じ 403 が返ることを確認します。REST の書き込み制限は、宛先が一致する REST 用読み取り PAT で検証します。
+6. 利用者自身に MCP 用トークンを発行させます。`search_knowledge` に限定したトークンでは一覧にそのツールだけが表示され、`get_knowledge` を直接呼び出すと 403 になることを確認します。カテゴリー X に限定したトークンでは、検索結果にカテゴリー Y の記事が含まれず、カテゴリー Y の記事 ID を指定すると存在しない場合と同じツールエラーになることを確認します。利用者がカテゴリー X の閲覧権限を失った後は、再発行しなくても同じトークンで X の記事を取得できなくなることも確認します。 発行要求の表の各応答を確認します。利用者の現在の権限外のプロジェクト・ツール・カテゴリーと管理者向けの宛先は 403、空のツール一覧やデータ範囲、未定義のデータ範囲のキー、2つの宛先と `allowedTools` の同時指定、REST 用の宛先での絞り込み、上限を超える有効期限は 400、有効なトークン数の上限を超える要求は 409 になることを確認します。残り1件の状態で2件の発行要求を同時に送り、1件だけが成功することを確認します。テナントとプロジェクトを指定しない利用者自身の発行要求は 400 で拒否します。トークン一覧にトークンの値が含まれないことを確認します。利用者が自分のトークンを失効でき、ほかの利用者のトークンの一覧表示や失効の要求は 404 になることを確認します。利用者本人またはそのテナントの管理者が失効した直後のリクエストは 401 になり、別のテナントの管理者は失効できないことも確認します。
+7. `requiredScopes` のないツールがある場合、`roleResolver` がない場合、`allowedApiIds` がない場合、`allowedApiIds: [undefined]` や `['']` の場合に、起動に失敗することを確認します。1つのツールに限定した `system_admin` のトークンでは、ほかのツールを呼び出せないことを確認します。ツールが宣言していないキーをデータ範囲に持つトークンでは、そのツールが一覧に表示されず、直接呼び出すと 403 になることを確認します。プロジェクトに所属していない `system_admin` と、範囲を絞っていない有効なトークンを持つ非所属の利用者は、どちらも `tools/list` で 403 になることを確認します。ロールの取得に失敗した場合は 503 になり、ハンドラーが実行されないことを確認します。 常に true を返す認可ポリシーを登録しても、非所属の利用者、必要なロールを持たないメンバー、`allowedTools` やスコープの範囲外のトークンは、一覧と呼び出しの両方で拒否されることを確認します。false を返す認可ポリシーでは 403 になること、ポリシーがハンドラーに渡るテナント・プロジェクト・データ範囲を変更できないことも確認します。
+8. 現在の形式バージョンで、`allowedTools` や `dataScope` が欠落した許可情報、空の一覧や空のオブジェクトを設定した許可情報、`{ categoryIds: [] }` を設定した許可情報を保存し、いずれも `tools/list` と `tools/call` で検証器が 401 を返すことを確認します。範囲を絞った MCP 用トークンが REST ルートで 401 になることを確認します。既存 REST の API 経由で MCP のパスに有効な MCP の POST を送り、PAT を照会せずに認証の前で HTTP 404 になることを確認します。`requestContext.apiId` がないリクエストも 404 になることを確認します。 `allowedTools` と `dataScope` を持たない、確認済みの移行前のレコードと以前の新形式の REST 用許可情報が、従来の REST ルートで引き続き成功することを確認します。
+9. 21 件以上が一致するデータで、件数省略時の DB 取得は最大 10 行、1 件指定なら最大 1 行になることを確認します。0、21、小数は DB 照会前に拒否します。補助平面の文字を含む抜粋・本文で、上限ちょうどと超過時の長さ、切り詰めフラグ、全文への参照先を確認します。 空文字と空白だけの検索語は入力エラーとなり、ナレッジ DB への照会が0回であることを確認します。前後に空白がある語は空白を除いた語と同じ結果になり、有効な語で一致がなければ空の一覧になることも検証します。 ナレッジ DB を障害状態にした場合、ハンドラーがスキーマ検証に失敗する出力を返した場合、ハンドラーがツールのタイムアウトを超えた場合に、それぞれ HTTP 500・500・504 になることを確認します。あわせて、リクエスト ID・ツール名・元の例外を含む error レベルのログ、障害数とタイムアウト数のメトリクスの増加、監査ログの記録を確認します。存在しない記事では、引き続き想定内のツールエラーが HTTP 200 で返ることを確認します。拒否したリクエストを含む監査ログに、終了した段階とステータスが記録され、トークン・検索語・記事本文が含まれないことも確認します。
 10. 一般ユーザー用と管理者用の認証情報で各エンドポイントを検証します。一般側は一般用ツールだけを一覧に表示し、管理ツールを直接指定しても実行を拒否します。管理側は一般ユーザーの一覧取得・呼び出しをともに拒否します。権限のある管理者が担当範囲の下書きを閲覧できることを確認した後、下書きの閲覧権限だけを外します。次の一覧からツールが消え、直接呼び出してもハンドラーの実行前に拒否されることを確認します。
-11. 別 API を呼ぶ構成では、呼び出し先が元の利用者の権限外のレコードへのアクセスを拒否することを確認します。WAF を使う構成では、許可された MCP 呼び出しが CloudFront 経由で成功すること、テスト用の遮断ルールに一致するリクエストがエッジで止まること、有効な利用者資格情報を使ってもオリジンへの直アクセスではツールを実行できないことを確認します。
+11. 別 API を呼ぶ構成では、呼び出し先が元の利用者の権限外のレコードへのアクセスを拒否することを確認します。X と Y を閲覧できる利用者のカテゴリー X 限定トークンでは、別 API からカテゴリー Y のレコードが返らないことを確認します。呼び出し先がデータ範囲を適用できないツールは、そのトークンでは 403 になることを確認します。WAF を使う構成では、許可された MCP 呼び出しが CloudFront 経由で成功すること、テスト用の遮断ルールに一致するリクエストがエッジで止まること、有効な利用者資格情報を使ってもオリジンへの直アクセスではツールを実行できないことを確認します。
 12. 既存の発行 API から一般用 MCP の PAT を発行します。発行者に管理用の宛先を付与する権限がなければ、その宛先での発行を拒否します。発行した一般用 PAT で `tools/list` が成功し、管理用 MCP、REST 用の宛先を持つルート、宛先未設定の旧 REST ルートではすべて 401 になることを確認します。宛先による拒否を検証できるよう、各ルートで読み取り権限を持つ同一利用者で試験します。 宛先で拒否した場合は、認証済み利用者情報や互換用クレームが設定されず、後続の認可ガードも実行されないことを確認します。
 13. 新規発行した REST 用 PAT は、宛先が一致する REST ルートで読み取りが成功し、MCP では 401 になることを確認します。同じ利用者に同等の権限で発行した MCP 用 PAT と、変換後の利用者 ID・スコープ・テナントやプロジェクトの制限を比較します。 切り替え後、宛先を指定しない従来の発行要求でも同じ確認を行います。発行が成功し、保存された宛先は設定済みの REST 専用宛先だけで、既存 REST の読み取りは成功し、MCP は 401 を返すことを確認します。空の宛先を明示した発行要求は 400 になることを確認します。
 14. 有効な移行前の PAT で、旧 PAT の許可を明示した REST ルートでは従来の読み取りが成功し、MCP と許可設定のない REST では 401 になることを確認します。新形式で保存済みの宛先が欠落または空の場合は、旧 PAT を許可する REST でも 401 とします。認証情報の代わりに利用者情報を送った場合は 401、検証先の障害は 503、宛先が一致しても権限不足なら 403 とします。
-15. Cognito 連携では、宛先を指定して発行したアクセストークンが対象の MCP で成功することを確認します。同じ権限のある利用者でも、別の宛先に提示した場合、有効な `client_id` だけで `aud` がない場合、ID トークンを提示した場合は 401 とします。 標準 MCP クライアントで両方の要求に同じリソース URI を指定し、認可コード交換後に取得したトークンで、`https://mcp.example.com/read` として発行された `read` スコープを使い、`tools/list` と `search_knowledge` が成功することを確認します。 この交換が成功し、署名済みアクセストークンの `aud` が期待する値と一致した時点で、Cognito との直接接続を対応済みとします。
+15. Cognito 連携では、宛先を指定して発行したアクセストークンが対象の MCP で成功することを確認します。同じ権限のある利用者でも、別の宛先に提示した場合、有効な `client_id` だけで `aud` がない場合、ID トークンを提示した場合は 401 とします。 標準 MCP クライアントで両方の要求に同じリソース URI を指定し、認可コード交換後に取得したトークンで、`https://mcp.example.com/read` として発行された `read` スコープを使い、`tools/list` と `search_knowledge` が成功することを確認します。 この交換が成功し、署名済みアクセストークンの `aud` が期待する値と一致した時点で、Cognito との直接接続を対応済みとします。 `https://other.example.com/read` と `openid` も含むトークンでスコープの対応付けを確認します。`scopes` には `read` だけが渡り、`allowedTools` と `dataScope` は null になることを確認します。トークンの有効期限内に利用者の下書き閲覧ロールを外し、次の `tools/list` に下書きのツールが表示されず、直接呼び出しも拒否されることを確認します。
 16. 実アプリで検証した後、新規アプリ向けの CLI テンプレートに登録例を追加します。更新系のコマンドを公開する段階で、操作の認可、利用者の承認、冪等性を別途設計します。
 
 ## 関連ドキュメント {#related-documentation}
