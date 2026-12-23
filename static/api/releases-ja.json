@@ -1,16 +1,61 @@
 {
   "latest": {
-    "version": "1.8.5",
-    "date": "2026-12-16",
-    "url": "https://github.com/mbc-net/mbc-cqrs-serverless/releases/tag/v1.8.5",
-    "breakingChanges": [],
-    "features": [],
-    "bugFixes": [],
+    "version": "1.9.0",
+    "date": "2026-12-23",
+    "url": "https://github.com/mbc-net/mbc-cqrs-serverless/releases/tag/v1.9.0",
+    "breakingChanges": [
+      "NestJS 11（`@nestjs/common`、`@nestjs/core`、`@nestjs/platform-express` の `^11.2.14`）、Express 5、`@nestjs/swagger` 11 に移行しました。NestJS が 1 つだけインストールされるよう、アプリケーション側の NestJS パッケージも v11 に上げる必要があります。core は extended クエリパーサーを維持しているため、ネストや配列のクエリパラメータは従来どおり解析されます。"
+    ],
+    "features": [
+      "opt-in の `diagnosticLogPrivacy: 'metadata-only-v1'` を追加しました。フレームワークとアプリケーションのログ出力を固定のメタデータレコードに置き換え、DynamoDB のエラーには汎用のボディを返します。",
+      "core コマンドとタスクの SNS アラーム向けに、opt-in の `alarmMessagePrivacy: 'metadata-only-v1'` を追加しました。診断ログのプライバシー設定と、別の `SNS_ALARM_TOPIC_ARN` が必要です。インポートのアラームはまだ対象外です。",
+      "`CommandModule` に opt-in の `strictPublication` オプションと `strict-inline-v1` safety プロファイルを追加しました。DynamoDB の台帳の所有権を調整するドメイン向けに、発行専用の `StrictPublicationPort` を公開します。",
+      "`validateDataWriteKey()` フックとモジュールオプション `masterDataService` を追加しました。`MasterDataService` のサブクラスで、組み込みルート・一括 upsert・コピータスクの書き込みキーを検証できます。`prepareBulkKeys()` も公開されました。",
+      "生成プロジェクトの NestJS・Swagger・テスト・Express 型定義のバージョンを、選択した core リリースに合わせるようにしました。"
+    ],
+    "bugFixes": [
+      "`CommandService.updateTtl()` は前のコマンドバージョンの `ttl` 属性だけを更新し、その間に削除された行を再作成しなくなりました。",
+      "`@codegenie/serverless-express` を 4.17.0 に固定して Express 5 での JSON リクエスト解析を維持し、ワークスペース外で core が必要とする実行時依存（AWS SDK クライアント、Smithy ユーティリティ、RxJS、Express）を宣言しました。",
+      "`MasterSettingService.checkExistCode()` は設定のソートキーで照合し、`#` や `@` を含むコードを拒否し、個人設定やグループ設定に一致しなくなりました。RDS 同期ハンドラーのテンプレートは `masterCode` にコード全体を保存するようになりました。"
+    ],
     "security": [
-      "**directory:** `GET /api/directory/summary` の対象を呼び出し元のテナントに限定しました。1.8.4 以前では、認証済みのすべてのユーザーが全テナントのテナントコード・ファイル数・合計ファイルサイズを取得できました。`system_admin` は引き続き全テナントの集計を取得できます。 ([詳細を見る](/docs/directory#authorization)) ([GHSA-gh25-vx8x-29r8](https://github.com/mbc-net/mbc-cqrs-serverless/security/advisories/GHSA-gh25-vx8x-29r8))"
+      "NestJS 11 の最低バージョンには [CVE-2026-35515](https://github.com/advisories/GHSA-36xv-jgw5-4q75) の修正が含まれています。 ([PR #546](https://github.com/mbc-net/mbc-cqrs-serverless/pull/546))",
+      "ワークスペースと、ローカルの AppSync・Cognito シミュレーターで、監査で指摘された依存パッケージを更新しました。 ([PR #545](https://github.com/mbc-net/mbc-cqrs-serverless/pull/545))",
+      "ワークスペースと CLI テンプレートの `simple-git` を 4.3.0 に更新し、Serverless Dashboard プラグイン向けの互換アダプターを追加しました。 ([PR #547](https://github.com/mbc-net/mbc-cqrs-serverless/pull/547))",
+      "**mcp-server:** ワークスペースの `@hono/node-server` を 2.1.13 に更新しました。既存のアプリケーションは、自身のロックファイルでも更新してください。 ([PR #549](https://github.com/mbc-net/mbc-cqrs-serverless/pull/549))",
+      "**cli:** 脆弱性のある `glob` と `minimatch` を取り込んでいた `rimraf` への依存を削除しました（[GHSA-3g3m-2fjr-6pw4](https://github.com/advisories/GHSA-3g3m-2fjr-6pw4)、[GHSA-c859-jr93-m5j4](https://github.com/advisories/GHSA-c859-jr93-m5j4)、[GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249)）。`mbc ui-common` は Node の `fs.promises.rm` でファイルを削除するようになりました。 ([PR #569](https://github.com/mbc-net/mbc-cqrs-serverless/pull/569))",
+      "**cli:** CLI テンプレートのロックファイルで `http-cache-semantics`、`nodemailer`、`aws-ses-v2-local` を更新しました。この変更は新しく生成するプロジェクトにだけ反映されます。 ([PR #562](https://github.com/mbc-net/mbc-cqrs-serverless/pull/562), [PR #565](https://github.com/mbc-net/mbc-cqrs-serverless/pull/565))"
     ]
   },
   "recent": [
+    {
+      "version": "1.9.0",
+      "date": "2026-12-23",
+      "url": "https://github.com/mbc-net/mbc-cqrs-serverless/releases/tag/v1.9.0",
+      "breakingChanges": [
+        "NestJS 11（`@nestjs/common`、`@nestjs/core`、`@nestjs/platform-express` の `^11.2.14`）、Express 5、`@nestjs/swagger` 11 に移行しました。NestJS が 1 つだけインストールされるよう、アプリケーション側の NestJS パッケージも v11 に上げる必要があります。core は extended クエリパーサーを維持しているため、ネストや配列のクエリパラメータは従来どおり解析されます。"
+      ],
+      "features": [
+        "opt-in の `diagnosticLogPrivacy: 'metadata-only-v1'` を追加しました。フレームワークとアプリケーションのログ出力を固定のメタデータレコードに置き換え、DynamoDB のエラーには汎用のボディを返します。",
+        "core コマンドとタスクの SNS アラーム向けに、opt-in の `alarmMessagePrivacy: 'metadata-only-v1'` を追加しました。診断ログのプライバシー設定と、別の `SNS_ALARM_TOPIC_ARN` が必要です。インポートのアラームはまだ対象外です。",
+        "`CommandModule` に opt-in の `strictPublication` オプションと `strict-inline-v1` safety プロファイルを追加しました。DynamoDB の台帳の所有権を調整するドメイン向けに、発行専用の `StrictPublicationPort` を公開します。",
+        "`validateDataWriteKey()` フックとモジュールオプション `masterDataService` を追加しました。`MasterDataService` のサブクラスで、組み込みルート・一括 upsert・コピータスクの書き込みキーを検証できます。`prepareBulkKeys()` も公開されました。",
+        "生成プロジェクトの NestJS・Swagger・テスト・Express 型定義のバージョンを、選択した core リリースに合わせるようにしました。"
+      ],
+      "bugFixes": [
+        "`CommandService.updateTtl()` は前のコマンドバージョンの `ttl` 属性だけを更新し、その間に削除された行を再作成しなくなりました。",
+        "`@codegenie/serverless-express` を 4.17.0 に固定して Express 5 での JSON リクエスト解析を維持し、ワークスペース外で core が必要とする実行時依存（AWS SDK クライアント、Smithy ユーティリティ、RxJS、Express）を宣言しました。",
+        "`MasterSettingService.checkExistCode()` は設定のソートキーで照合し、`#` や `@` を含むコードを拒否し、個人設定やグループ設定に一致しなくなりました。RDS 同期ハンドラーのテンプレートは `masterCode` にコード全体を保存するようになりました。"
+      ],
+      "security": [
+        "NestJS 11 の最低バージョンには [CVE-2026-35515](https://github.com/advisories/GHSA-36xv-jgw5-4q75) の修正が含まれています。 ([PR #546](https://github.com/mbc-net/mbc-cqrs-serverless/pull/546))",
+        "ワークスペースと、ローカルの AppSync・Cognito シミュレーターで、監査で指摘された依存パッケージを更新しました。 ([PR #545](https://github.com/mbc-net/mbc-cqrs-serverless/pull/545))",
+        "ワークスペースと CLI テンプレートの `simple-git` を 4.3.0 に更新し、Serverless Dashboard プラグイン向けの互換アダプターを追加しました。 ([PR #547](https://github.com/mbc-net/mbc-cqrs-serverless/pull/547))",
+        "**mcp-server:** ワークスペースの `@hono/node-server` を 2.1.13 に更新しました。既存のアプリケーションは、自身のロックファイルでも更新してください。 ([PR #549](https://github.com/mbc-net/mbc-cqrs-serverless/pull/549))",
+        "**cli:** 脆弱性のある `glob` と `minimatch` を取り込んでいた `rimraf` への依存を削除しました（[GHSA-3g3m-2fjr-6pw4](https://github.com/advisories/GHSA-3g3m-2fjr-6pw4)、[GHSA-c859-jr93-m5j4](https://github.com/advisories/GHSA-c859-jr93-m5j4)、[GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249)）。`mbc ui-common` は Node の `fs.promises.rm` でファイルを削除するようになりました。 ([PR #569](https://github.com/mbc-net/mbc-cqrs-serverless/pull/569))",
+        "**cli:** CLI テンプレートのロックファイルで `http-cache-semantics`、`nodemailer`、`aws-ses-v2-local` を更新しました。この変更は新しく生成するプロジェクトにだけ反映されます。 ([PR #562](https://github.com/mbc-net/mbc-cqrs-serverless/pull/562), [PR #565](https://github.com/mbc-net/mbc-cqrs-serverless/pull/565))"
+      ]
+    },
     {
       "version": "1.8.5",
       "date": "2026-12-16",
@@ -43,21 +88,7 @@
         "バージョンなしのソートキーを指定した `CommandService.getItem` と `getLatestItem` で、`consistentRead` が初回のデータテーブル読み込みとすべてのコマンドバージョン検索に引き継がれるように修正しました。`DataService.getItem` も同じ読み込みオプションを受け付けるようになりました。オプションを指定しない呼び出しは従来どおり結果整合性のある読み込みです。"
       ],
       "security": []
-    },
-    {
-      "version": "1.8.2",
-      "date": "2026-11-25",
-      "url": "https://github.com/mbc-net/mbc-cqrs-serverless/releases/tag/v1.8.2",
-      "breakingChanges": [],
-      "features": [
-        "`EXPLICIT_TENANT_SELECTION_CODES` によるオプトインの明示的テナント選択を追加しました。`getUserContext()` と `RolesGuard` は、許可されたヘッダーのテナントを JWT のホームテナントより優先し、選択先の直接ロールとグループを分離して使用し、`system_admin` 権限を維持します。既定値は空（無効）です。"
-      ],
-      "bugFixes": [
-        "オプトインが有効な場合、未許可のワイルドカード選択、リテラルのワイルドカードヘッダー、ホームテナントがない空または空白のヘッダーを拒否し、意図しないテナントへの解決を防ぎます。`COMMON_TENANT_CODES` と `CROSS_TENANT_ROLES` の既定値は変わりません。",
-        "CLI の生成ランナーの完了を待つようにし、子プロセスのテストを分離しました。JSONStream の型エイリアスと picomatch のロックエントリを修正し、スキーマティックの実装カバレッジを維持しながら EJS 素材をカバレッジ対象外にしました。"
-      ],
-      "security": []
     }
   ],
-  "generated": "2026-12-16T08:43:57.124Z"
+  "generated": "2026-12-23T00:53:03.072Z"
 }

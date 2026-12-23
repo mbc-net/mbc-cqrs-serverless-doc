@@ -1,14 +1,55 @@
 {
   "latest": {
-    "version": "1.8.5",
-    "date": "2026-12-16",
-    "url": "https://github.com/mbc-net/mbc-cqrs-serverless/releases/tag/v1.8.5",
-    "breakingChanges": [],
-    "features": [],
-    "bugFixes": [],
-    "security": []
+    "version": "1.9.0",
+    "date": "2026-12-23",
+    "url": "https://github.com/mbc-net/mbc-cqrs-serverless/releases/tag/v1.9.0",
+    "breakingChanges": [
+      "Move to NestJS 11 (`@nestjs/common`, `@nestjs/core` and `@nestjs/platform-express` `^11.2.14`), Express 5 and `@nestjs/swagger` 11. Applications must upgrade their own NestJS packages to v11 so that only one NestJS is installed. Core keeps the extended query parser, so nested and array query parameters are parsed as before."
+    ],
+    "features": [
+      "Add opt-in `diagnosticLogPrivacy: 'metadata-only-v1'`, which replaces framework and application log output with fixed metadata records and returns generic DynamoDB error bodies.",
+      "Add opt-in `alarmMessagePrivacy: 'metadata-only-v1'` for core command and task SNS alarms. It requires diagnostic log privacy and a separate `SNS_ALARM_TOPIC_ARN`. Import alarms are not covered yet.",
+      "Add the opt-in `strictPublication` option of `CommandModule`, which exposes a publication-only `StrictPublicationPort` for domains that coordinate DynamoDB ledger ownership, and the `strict-inline-v1` safety profile.",
+      "Add the `validateDataWriteKey()` hook and the `masterDataService` module option, so that a `MasterDataService` subclass can validate write keys for the built-in routes, bulk upsert and copy task. `prepareBulkKeys()` is now public.",
+      "Align the NestJS, Swagger, testing and Express type versions of a generated project with the selected core release."
+    ],
+    "bugFixes": [
+      "`CommandService.updateTtl()` now updates only the `ttl` attribute of the previous command version and no longer re-creates a row that was deleted in the meantime.",
+      "Preserve JSON request parsing with Express 5 by pinning `@codegenie/serverless-express` 4.17.0, and declare the runtime dependencies core needs outside the workspace (AWS SDK clients, Smithy utilities, RxJS, Express).",
+      "`MasterSettingService.checkExistCode()` now matches the setting sort key, rejects codes with `#` or `@`, and no longer matches personal or group settings. The RDS sync handler template now stores the full code in `masterCode`."
+    ],
+    "security": [
+      "The NestJS 11 floor includes the fix for [CVE-2026-35515](https://github.com/advisories/GHSA-36xv-jgw5-4q75).",
+      "Update audited dependencies in the workspace and in the local AppSync and Cognito simulators.",
+      "Update `simple-git` to 4.3.0 in the workspace and the CLI template, with a compatibility adapter for the Serverless Dashboard plugin."
+    ]
   },
   "recent": [
+    {
+      "version": "1.9.0",
+      "date": "2026-12-23",
+      "url": "https://github.com/mbc-net/mbc-cqrs-serverless/releases/tag/v1.9.0",
+      "breakingChanges": [
+        "Move to NestJS 11 (`@nestjs/common`, `@nestjs/core` and `@nestjs/platform-express` `^11.2.14`), Express 5 and `@nestjs/swagger` 11. Applications must upgrade their own NestJS packages to v11 so that only one NestJS is installed. Core keeps the extended query parser, so nested and array query parameters are parsed as before."
+      ],
+      "features": [
+        "Add opt-in `diagnosticLogPrivacy: 'metadata-only-v1'`, which replaces framework and application log output with fixed metadata records and returns generic DynamoDB error bodies.",
+        "Add opt-in `alarmMessagePrivacy: 'metadata-only-v1'` for core command and task SNS alarms. It requires diagnostic log privacy and a separate `SNS_ALARM_TOPIC_ARN`. Import alarms are not covered yet.",
+        "Add the opt-in `strictPublication` option of `CommandModule`, which exposes a publication-only `StrictPublicationPort` for domains that coordinate DynamoDB ledger ownership, and the `strict-inline-v1` safety profile.",
+        "Add the `validateDataWriteKey()` hook and the `masterDataService` module option, so that a `MasterDataService` subclass can validate write keys for the built-in routes, bulk upsert and copy task. `prepareBulkKeys()` is now public.",
+        "Align the NestJS, Swagger, testing and Express type versions of a generated project with the selected core release."
+      ],
+      "bugFixes": [
+        "`CommandService.updateTtl()` now updates only the `ttl` attribute of the previous command version and no longer re-creates a row that was deleted in the meantime.",
+        "Preserve JSON request parsing with Express 5 by pinning `@codegenie/serverless-express` 4.17.0, and declare the runtime dependencies core needs outside the workspace (AWS SDK clients, Smithy utilities, RxJS, Express).",
+        "`MasterSettingService.checkExistCode()` now matches the setting sort key, rejects codes with `#` or `@`, and no longer matches personal or group settings. The RDS sync handler template now stores the full code in `masterCode`."
+      ],
+      "security": [
+        "The NestJS 11 floor includes the fix for [CVE-2026-35515](https://github.com/advisories/GHSA-36xv-jgw5-4q75).",
+        "Update audited dependencies in the workspace and in the local AppSync and Cognito simulators.",
+        "Update `simple-git` to 4.3.0 in the workspace and the CLI template, with a compatibility adapter for the Serverless Dashboard plugin."
+      ]
+    },
     {
       "version": "1.8.5",
       "date": "2026-12-16",
@@ -37,21 +78,7 @@
         "Preserve `consistentRead` through `CommandService.getItem` with a versionless sort key and `getLatestItem`, including every command-version lookup and the initial data-table read. `DataService.getItem` now accepts the same optional read options. Calls without options retain eventually consistent reads."
       ],
       "security": []
-    },
-    {
-      "version": "1.8.2",
-      "date": "2026-11-25",
-      "url": "https://github.com/mbc-net/mbc-cqrs-serverless/releases/tag/v1.8.2",
-      "breakingChanges": [],
-      "features": [
-        "Add opt-in explicit tenant selection through `EXPLICIT_TENANT_SELECTION_CODES`. `getUserContext()` and `RolesGuard` consistently select an authorized header tenant before the JWT home tenant, isolate the selected tenant's direct roles and groups, and retain `system_admin` authority. The default is empty (disabled)."
-      ],
-      "bugFixes": [
-        "Reject unauthorized wildcard selections, literal wildcard headers while the opt-in is enabled, and no-home empty or whitespace headers instead of resolving an unintended tenant. `COMMON_TENANT_CODES` and `CROSS_TENANT_ROLES` defaults remain unchanged.",
-        "Await the CLI generation runner, isolate child-process tests, correct the JSONStream type alias and picomatch lock entry, and exclude raw EJS assets from coverage while keeping schematic implementation coverage."
-      ],
-      "security": []
     }
   ],
-  "generated": "2026-12-16T08:43:57.122Z"
+  "generated": "2026-12-23T00:53:03.070Z"
 }
