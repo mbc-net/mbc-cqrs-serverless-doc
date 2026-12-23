@@ -18,6 +18,39 @@ MBC CQRS Serverlessのすべての注目すべき変更がここに記録され�
 
 ## 安定版リリース (1.x) {#stable-releases}
 
+## [1.9.0](https://github.com/mbc-net/mbc-cqrs-serverless/releases/tag/v1.9.0) (TBD) {#v190}
+
+### 破壊的変更
+
+- **core:** NestJS 11（`@nestjs/common`、`@nestjs/core`、`@nestjs/platform-express` の `^11.2.14`）、Express 5、`@nestjs/swagger` 11 に移行しました。NestJS が 1 つだけインストールされるよう、アプリケーション側の NestJS パッケージも v11 に上げる必要があります。core は extended クエリパーサーを維持しているため、ネストや配列のクエリパラメータは従来どおり解析されます。 ([詳細を見る](/docs/migration/v1.9.0#breaking-changes-summary)) ([PR #546](https://github.com/mbc-net/mbc-cqrs-serverless/pull/546))
+
+### 新機能
+
+- **core:** opt-in の `diagnosticLogPrivacy: 'metadata-only-v1'` を追加しました。フレームワークとアプリケーションのログ出力を固定のメタデータレコードに置き換え、DynamoDB のエラーには汎用のボディを返します。 ([詳細を見る](/docs/migration/v1.9.0#diagnostic-log-privacy)) ([PR #536](https://github.com/mbc-net/mbc-cqrs-serverless/pull/536))
+- **core/task:** core コマンドとタスクの SNS アラーム向けに、opt-in の `alarmMessagePrivacy: 'metadata-only-v1'` を追加しました。診断ログのプライバシー設定と、別の `SNS_ALARM_TOPIC_ARN` が必要です。インポートのアラームはまだ対象外です。 ([詳細を見る](/docs/migration/v1.9.0#alarm-message-privacy)) ([PR #536](https://github.com/mbc-net/mbc-cqrs-serverless/pull/536))
+- **core:** `CommandModule` に opt-in の `strictPublication` オプションと `strict-inline-v1` safety プロファイルを追加しました。DynamoDB の台帳の所有権を調整するドメイン向けに、発行専用の `StrictPublicationPort` を公開します。 ([詳細を見る](/docs/migration/v1.9.0#strict-publication)) ([PR #536](https://github.com/mbc-net/mbc-cqrs-serverless/pull/536))
+- **master:** `validateDataWriteKey()` フックとモジュールオプション `masterDataService` を追加しました。`MasterDataService` のサブクラスで、組み込みルート・一括 upsert・コピータスクの書き込みキーを検証できます。`prepareBulkKeys()` も公開されました。 ([詳細を見る](/docs/migration/v1.9.0#master-validation-hook)) ([PR #536](https://github.com/mbc-net/mbc-cqrs-serverless/pull/536))
+- **cli:** 生成プロジェクトの NestJS・Swagger・テスト・Express 型定義のバージョンを、選択した core リリースに合わせるようにしました。 ([詳細を見る](/docs/migration/v1.9.0#new-projects)) ([PR #546](https://github.com/mbc-net/mbc-cqrs-serverless/pull/546))
+
+### バグ修正
+
+- **core:** `CommandService.updateTtl()` は前のコマンドバージョンの `ttl` 属性だけを更新し、その間に削除された行を再作成しなくなりました。 ([詳細を見る](/docs/migration/v1.9.0#update-ttl)) ([PR #536](https://github.com/mbc-net/mbc-cqrs-serverless/pull/536))
+- **core:** `@codegenie/serverless-express` を 4.17.0 に固定して Express 5 での JSON リクエスト解析を維持し、ワークスペース外で core が必要とする実行時依存（AWS SDK クライアント、Smithy ユーティリティ、RxJS、Express）を宣言しました。 ([PR #546](https://github.com/mbc-net/mbc-cqrs-serverless/pull/546))
+- **master:** `MasterSettingService.checkExistCode()` は設定のソートキーで照合し、`#` や `@` を含むコードを拒否し、個人設定やグループ設定に一致しなくなりました。RDS 同期ハンドラーのテンプレートは `masterCode` にコード全体を保存するようになりました。 ([詳細を見る](/docs/migration/v1.9.0#check-exist-code)) ([PR #536](https://github.com/mbc-net/mbc-cqrs-serverless/pull/536))
+
+### セキュリティ
+
+- NestJS 11 の最低バージョンには [CVE-2026-35515](https://github.com/advisories/GHSA-36xv-jgw5-4q75) の修正が含まれています。 ([PR #546](https://github.com/mbc-net/mbc-cqrs-serverless/pull/546))
+- ワークスペースと、ローカルの AppSync・Cognito シミュレーターで、監査で指摘された依存パッケージを更新しました。 ([PR #545](https://github.com/mbc-net/mbc-cqrs-serverless/pull/545))
+- ワークスペースと CLI テンプレートの `simple-git` を 4.3.0 に更新し、Serverless Dashboard プラグイン向けの互換アダプターを追加しました。 ([PR #547](https://github.com/mbc-net/mbc-cqrs-serverless/pull/547))
+- **mcp-server:** ワークスペースの `@hono/node-server` を 2.1.13 に更新しました。既存のアプリケーションは、自身のロックファイルでも更新してください。 ([PR #549](https://github.com/mbc-net/mbc-cqrs-serverless/pull/549))
+- **cli:** 脆弱性のある `glob` と `minimatch` を取り込んでいた `rimraf` への依存を削除しました（[GHSA-3g3m-2fjr-6pw4](https://github.com/advisories/GHSA-3g3m-2fjr-6pw4)、[GHSA-c859-jr93-m5j4](https://github.com/advisories/GHSA-c859-jr93-m5j4)、[GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249)）。`mbc ui-common` は Node の `fs.promises.rm` でファイルを削除するようになりました。 ([PR #569](https://github.com/mbc-net/mbc-cqrs-serverless/pull/569))
+- **cli:** CLI テンプレートのロックファイルで `http-cache-semantics`、`nodemailer`、`aws-ses-v2-local` を更新しました。この変更は新しく生成するプロジェクトにだけ反映されます。 ([PR #562](https://github.com/mbc-net/mbc-cqrs-serverless/pull/562), [PR #565](https://github.com/mbc-net/mbc-cqrs-serverless/pull/565))
+
+### アップグレード時の注意
+
+- すべての `@mbc-cqrs-serverless/*` パッケージとすべての `@nestjs/*` パッケージを同時に更新し、`npm ls @nestjs/core` で 11.x が 1 つだけインストールされていることを確認してください。Express 5 のワイルドカードルートに名前を付け（`*splat`）、`@types/express` を v5 に更新してください。[マイグレーションガイド v1.9.0](/docs/migration/v1.9.0) を参照してください。
+
 ## [1.8.5](https://github.com/mbc-net/mbc-cqrs-serverless/releases/tag/v1.8.5) (2026-12-16) {#v185}
 
 ### セキュリティ

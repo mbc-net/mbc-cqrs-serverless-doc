@@ -18,6 +18,39 @@ All notable changes to MBC CQRS Serverless are documented here. This project fol
 
 ## Stable Releases (1.x) {#stable-releases}
 
+## [1.9.0](https://github.com/mbc-net/mbc-cqrs-serverless/releases/tag/v1.9.0) (TBD) {#v190}
+
+### Breaking Changes
+
+- **core:** Move to NestJS 11 (`@nestjs/common`, `@nestjs/core` and `@nestjs/platform-express` `^11.2.14`), Express 5 and `@nestjs/swagger` 11. Applications must upgrade their own NestJS packages to v11 so that only one NestJS is installed. Core keeps the extended query parser, so nested and array query parameters are parsed as before. ([See Details](/docs/migration/v1.9.0#breaking-changes-summary)) ([PR #546](https://github.com/mbc-net/mbc-cqrs-serverless/pull/546))
+
+### Features
+
+- **core:** Add opt-in `diagnosticLogPrivacy: 'metadata-only-v1'`, which replaces framework and application log output with fixed metadata records and returns generic DynamoDB error bodies. ([See Details](/docs/migration/v1.9.0#diagnostic-log-privacy)) ([PR #536](https://github.com/mbc-net/mbc-cqrs-serverless/pull/536))
+- **core/task:** Add opt-in `alarmMessagePrivacy: 'metadata-only-v1'` for core command and task SNS alarms. It requires diagnostic log privacy and a separate `SNS_ALARM_TOPIC_ARN`. Import alarms are not covered yet. ([See Details](/docs/migration/v1.9.0#alarm-message-privacy)) ([PR #536](https://github.com/mbc-net/mbc-cqrs-serverless/pull/536))
+- **core:** Add the opt-in `strictPublication` option of `CommandModule`, which exposes a publication-only `StrictPublicationPort` for domains that coordinate DynamoDB ledger ownership, and the `strict-inline-v1` safety profile. ([See Details](/docs/migration/v1.9.0#strict-publication)) ([PR #536](https://github.com/mbc-net/mbc-cqrs-serverless/pull/536))
+- **master:** Add the `validateDataWriteKey()` hook and the `masterDataService` module option, so that a `MasterDataService` subclass can validate write keys for the built-in routes, bulk upsert and copy task. `prepareBulkKeys()` is now public. ([See Details](/docs/migration/v1.9.0#master-validation-hook)) ([PR #536](https://github.com/mbc-net/mbc-cqrs-serverless/pull/536))
+- **cli:** Align the NestJS, Swagger, testing and Express type versions of a generated project with the selected core release. ([See Details](/docs/migration/v1.9.0#new-projects)) ([PR #546](https://github.com/mbc-net/mbc-cqrs-serverless/pull/546))
+
+### Bug Fixes
+
+- **core:** `CommandService.updateTtl()` now updates only the `ttl` attribute of the previous command version and no longer re-creates a row that was deleted in the meantime. ([See Details](/docs/migration/v1.9.0#update-ttl)) ([PR #536](https://github.com/mbc-net/mbc-cqrs-serverless/pull/536))
+- **core:** Preserve JSON request parsing with Express 5 by pinning `@codegenie/serverless-express` 4.17.0, and declare the runtime dependencies core needs outside the workspace (AWS SDK clients, Smithy utilities, RxJS, Express). ([PR #546](https://github.com/mbc-net/mbc-cqrs-serverless/pull/546))
+- **master:** `MasterSettingService.checkExistCode()` now matches the setting sort key, rejects codes with `#` or `@`, and no longer matches personal or group settings. The RDS sync handler template now stores the full code in `masterCode`. ([See Details](/docs/migration/v1.9.0#check-exist-code)) ([PR #536](https://github.com/mbc-net/mbc-cqrs-serverless/pull/536))
+
+### Security
+
+- The NestJS 11 floor includes the fix for [CVE-2026-35515](https://github.com/advisories/GHSA-36xv-jgw5-4q75). ([PR #546](https://github.com/mbc-net/mbc-cqrs-serverless/pull/546))
+- Update audited dependencies in the workspace and in the local AppSync and Cognito simulators. ([PR #545](https://github.com/mbc-net/mbc-cqrs-serverless/pull/545))
+- Update `simple-git` to 4.3.0 in the workspace and the CLI template, with a compatibility adapter for the Serverless Dashboard plugin. ([PR #547](https://github.com/mbc-net/mbc-cqrs-serverless/pull/547))
+- **mcp-server:** Update `@hono/node-server` to 2.1.13 in the workspace. Existing applications should update it in their own lockfiles. ([PR #549](https://github.com/mbc-net/mbc-cqrs-serverless/pull/549))
+- **cli:** Remove the `rimraf` dependency, which pulled in vulnerable `glob` and `minimatch` releases ([GHSA-3g3m-2fjr-6pw4](https://github.com/advisories/GHSA-3g3m-2fjr-6pw4), [GHSA-c859-jr93-m5j4](https://github.com/advisories/GHSA-c859-jr93-m5j4), [GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249)). `mbc ui-common` now removes files with Node's `fs.promises.rm`. ([PR #569](https://github.com/mbc-net/mbc-cqrs-serverless/pull/569))
+- **cli:** Update `http-cache-semantics`, `nodemailer` and `aws-ses-v2-local` in the CLI template lockfile. These changes only reach newly generated projects. ([PR #562](https://github.com/mbc-net/mbc-cqrs-serverless/pull/562), [PR #565](https://github.com/mbc-net/mbc-cqrs-serverless/pull/565))
+
+### Upgrade Notes
+
+- Update every `@mbc-cqrs-serverless/*` package and every `@nestjs/*` package together, then run `npm ls @nestjs/core` to confirm a single 11.x installation. Name Express 5 wildcard routes (`*splat`) and update `@types/express` to v5. See [Migration Guide v1.9.0](/docs/migration/v1.9.0).
+
 ## [1.8.5](https://github.com/mbc-net/mbc-cqrs-serverless/releases/tag/v1.8.5) (2026-12-16) {#v185}
 
 ### Security
@@ -234,6 +267,39 @@ All notable changes to MBC CQRS Serverless are documented here. This project fol
 
 ## Stable Releases (1.x) {#stable-releases}
 
+## [1.9.0](https://github.com/mbc-net/mbc-cqrs-serverless/releases/tag/v1.9.0) (TBD) {#v190}
+
+### Breaking Changes
+
+- **core:** Move to NestJS 11 (`@nestjs/common`, `@nestjs/core` and `@nestjs/platform-express` `^11.2.14`), Express 5 and `@nestjs/swagger` 11. Applications must upgrade their own NestJS packages to v11 so that only one NestJS is installed. Core keeps the extended query parser, so nested and array query parameters are parsed as before. ([See Details](/docs/migration/v1.9.0#breaking-changes-summary)) ([PR #546](https://github.com/mbc-net/mbc-cqrs-serverless/pull/546))
+
+### Features
+
+- **core:** Add opt-in `diagnosticLogPrivacy: 'metadata-only-v1'`, which replaces framework and application log output with fixed metadata records and returns generic DynamoDB error bodies. ([See Details](/docs/migration/v1.9.0#diagnostic-log-privacy)) ([PR #536](https://github.com/mbc-net/mbc-cqrs-serverless/pull/536))
+- **core/task:** Add opt-in `alarmMessagePrivacy: 'metadata-only-v1'` for core command and task SNS alarms. It requires diagnostic log privacy and a separate `SNS_ALARM_TOPIC_ARN`. Import alarms are not covered yet. ([See Details](/docs/migration/v1.9.0#alarm-message-privacy)) ([PR #536](https://github.com/mbc-net/mbc-cqrs-serverless/pull/536))
+- **core:** Add the opt-in `strictPublication` option of `CommandModule`, which exposes a publication-only `StrictPublicationPort` for domains that coordinate DynamoDB ledger ownership, and the `strict-inline-v1` safety profile. ([See Details](/docs/migration/v1.9.0#strict-publication)) ([PR #536](https://github.com/mbc-net/mbc-cqrs-serverless/pull/536))
+- **master:** Add the `validateDataWriteKey()` hook and the `masterDataService` module option, so that a `MasterDataService` subclass can validate write keys for the built-in routes, bulk upsert and copy task. `prepareBulkKeys()` is now public. ([See Details](/docs/migration/v1.9.0#master-validation-hook)) ([PR #536](https://github.com/mbc-net/mbc-cqrs-serverless/pull/536))
+- **cli:** Align the NestJS, Swagger, testing and Express type versions of a generated project with the selected core release. ([See Details](/docs/migration/v1.9.0#new-projects)) ([PR #546](https://github.com/mbc-net/mbc-cqrs-serverless/pull/546))
+
+### Bug Fixes
+
+- **core:** `CommandService.updateTtl()` now updates only the `ttl` attribute of the previous command version and no longer re-creates a row that was deleted in the meantime. ([See Details](/docs/migration/v1.9.0#update-ttl)) ([PR #536](https://github.com/mbc-net/mbc-cqrs-serverless/pull/536))
+- **core:** Preserve JSON request parsing with Express 5 by pinning `@codegenie/serverless-express` 4.17.0, and declare the runtime dependencies core needs outside the workspace (AWS SDK clients, Smithy utilities, RxJS, Express). ([PR #546](https://github.com/mbc-net/mbc-cqrs-serverless/pull/546))
+- **master:** `MasterSettingService.checkExistCode()` now matches the setting sort key, rejects codes with `#` or `@`, and no longer matches personal or group settings. The RDS sync handler template now stores the full code in `masterCode`. ([See Details](/docs/migration/v1.9.0#check-exist-code)) ([PR #536](https://github.com/mbc-net/mbc-cqrs-serverless/pull/536))
+
+### Security
+
+- The NestJS 11 floor includes the fix for [CVE-2026-35515](https://github.com/advisories/GHSA-36xv-jgw5-4q75). ([PR #546](https://github.com/mbc-net/mbc-cqrs-serverless/pull/546))
+- Update audited dependencies in the workspace and in the local AppSync and Cognito simulators. ([PR #545](https://github.com/mbc-net/mbc-cqrs-serverless/pull/545))
+- Update `simple-git` to 4.3.0 in the workspace and the CLI template, with a compatibility adapter for the Serverless Dashboard plugin. ([PR #547](https://github.com/mbc-net/mbc-cqrs-serverless/pull/547))
+- **mcp-server:** Update `@hono/node-server` to 2.1.13 in the workspace. Existing applications should update it in their own lockfiles. ([PR #549](https://github.com/mbc-net/mbc-cqrs-serverless/pull/549))
+- **cli:** Remove the `rimraf` dependency, which pulled in vulnerable `glob` and `minimatch` releases ([GHSA-3g3m-2fjr-6pw4](https://github.com/advisories/GHSA-3g3m-2fjr-6pw4), [GHSA-c859-jr93-m5j4](https://github.com/advisories/GHSA-c859-jr93-m5j4), [GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249)). `mbc ui-common` now removes files with Node's `fs.promises.rm`. ([PR #569](https://github.com/mbc-net/mbc-cqrs-serverless/pull/569))
+- **cli:** Update `http-cache-semantics`, `nodemailer` and `aws-ses-v2-local` in the CLI template lockfile. These changes only reach newly generated projects. ([PR #562](https://github.com/mbc-net/mbc-cqrs-serverless/pull/562), [PR #565](https://github.com/mbc-net/mbc-cqrs-serverless/pull/565))
+
+### Upgrade Notes
+
+- Update every `@mbc-cqrs-serverless/*` package and every `@nestjs/*` package together, then run `npm ls @nestjs/core` to confirm a single 11.x installation. Name Express 5 wildcard routes (`*splat`) and update `@types/express` to v5. See [Migration Guide v1.9.0](/docs/migration/v1.9.0).
+
 ## [1.8.5](https://github.com/mbc-net/mbc-cqrs-serverless/releases/tag/v1.8.5) (2026-12-16) {#v185}
 
 ### Security
@@ -449,6 +515,39 @@ All notable changes to MBC CQRS Serverless are documented here. This project fol
 ---
 
 ## Stable Releases (1.x) {#stable-releases}
+
+## [1.9.0](https://github.com/mbc-net/mbc-cqrs-serverless/releases/tag/v1.9.0) (TBD) {#v190}
+
+### Breaking Changes
+
+- **core:** Move to NestJS 11 (`@nestjs/common`, `@nestjs/core` and `@nestjs/platform-express` `^11.2.14`), Express 5 and `@nestjs/swagger` 11. Applications must upgrade their own NestJS packages to v11 so that only one NestJS is installed. Core keeps the extended query parser, so nested and array query parameters are parsed as before. ([See Details](/docs/migration/v1.9.0#breaking-changes-summary)) ([PR #546](https://github.com/mbc-net/mbc-cqrs-serverless/pull/546))
+
+### Features
+
+- **core:** Add opt-in `diagnosticLogPrivacy: 'metadata-only-v1'`, which replaces framework and application log output with fixed metadata records and returns generic DynamoDB error bodies. ([See Details](/docs/migration/v1.9.0#diagnostic-log-privacy)) ([PR #536](https://github.com/mbc-net/mbc-cqrs-serverless/pull/536))
+- **core/task:** Add opt-in `alarmMessagePrivacy: 'metadata-only-v1'` for core command and task SNS alarms. It requires diagnostic log privacy and a separate `SNS_ALARM_TOPIC_ARN`. Import alarms are not covered yet. ([See Details](/docs/migration/v1.9.0#alarm-message-privacy)) ([PR #536](https://github.com/mbc-net/mbc-cqrs-serverless/pull/536))
+- **core:** Add the opt-in `strictPublication` option of `CommandModule`, which exposes a publication-only `StrictPublicationPort` for domains that coordinate DynamoDB ledger ownership, and the `strict-inline-v1` safety profile. ([See Details](/docs/migration/v1.9.0#strict-publication)) ([PR #536](https://github.com/mbc-net/mbc-cqrs-serverless/pull/536))
+- **master:** Add the `validateDataWriteKey()` hook and the `masterDataService` module option, so that a `MasterDataService` subclass can validate write keys for the built-in routes, bulk upsert and copy task. `prepareBulkKeys()` is now public. ([See Details](/docs/migration/v1.9.0#master-validation-hook)) ([PR #536](https://github.com/mbc-net/mbc-cqrs-serverless/pull/536))
+- **cli:** Align the NestJS, Swagger, testing and Express type versions of a generated project with the selected core release. ([See Details](/docs/migration/v1.9.0#new-projects)) ([PR #546](https://github.com/mbc-net/mbc-cqrs-serverless/pull/546))
+
+### Bug Fixes
+
+- **core:** `CommandService.updateTtl()` now updates only the `ttl` attribute of the previous command version and no longer re-creates a row that was deleted in the meantime. ([See Details](/docs/migration/v1.9.0#update-ttl)) ([PR #536](https://github.com/mbc-net/mbc-cqrs-serverless/pull/536))
+- **core:** Preserve JSON request parsing with Express 5 by pinning `@codegenie/serverless-express` 4.17.0, and declare the runtime dependencies core needs outside the workspace (AWS SDK clients, Smithy utilities, RxJS, Express). ([PR #546](https://github.com/mbc-net/mbc-cqrs-serverless/pull/546))
+- **master:** `MasterSettingService.checkExistCode()` now matches the setting sort key, rejects codes with `#` or `@`, and no longer matches personal or group settings. The RDS sync handler template now stores the full code in `masterCode`. ([See Details](/docs/migration/v1.9.0#check-exist-code)) ([PR #536](https://github.com/mbc-net/mbc-cqrs-serverless/pull/536))
+
+### Security
+
+- The NestJS 11 floor includes the fix for [CVE-2026-35515](https://github.com/advisories/GHSA-36xv-jgw5-4q75). ([PR #546](https://github.com/mbc-net/mbc-cqrs-serverless/pull/546))
+- Update audited dependencies in the workspace and in the local AppSync and Cognito simulators. ([PR #545](https://github.com/mbc-net/mbc-cqrs-serverless/pull/545))
+- Update `simple-git` to 4.3.0 in the workspace and the CLI template, with a compatibility adapter for the Serverless Dashboard plugin. ([PR #547](https://github.com/mbc-net/mbc-cqrs-serverless/pull/547))
+- **mcp-server:** Update `@hono/node-server` to 2.1.13 in the workspace. Existing applications should update it in their own lockfiles. ([PR #549](https://github.com/mbc-net/mbc-cqrs-serverless/pull/549))
+- **cli:** Remove the `rimraf` dependency, which pulled in vulnerable `glob` and `minimatch` releases ([GHSA-3g3m-2fjr-6pw4](https://github.com/advisories/GHSA-3g3m-2fjr-6pw4), [GHSA-c859-jr93-m5j4](https://github.com/advisories/GHSA-c859-jr93-m5j4), [GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249)). `mbc ui-common` now removes files with Node's `fs.promises.rm`. ([PR #569](https://github.com/mbc-net/mbc-cqrs-serverless/pull/569))
+- **cli:** Update `http-cache-semantics`, `nodemailer` and `aws-ses-v2-local` in the CLI template lockfile. These changes only reach newly generated projects. ([PR #562](https://github.com/mbc-net/mbc-cqrs-serverless/pull/562), [PR #565](https://github.com/mbc-net/mbc-cqrs-serverless/pull/565))
+
+### Upgrade Notes
+
+- Update every `@mbc-cqrs-serverless/*` package and every `@nestjs/*` package together, then run `npm ls @nestjs/core` to confirm a single 11.x installation. Name Express 5 wildcard routes (`*splat`) and update `@types/express` to v5. See [Migration Guide v1.9.0](/docs/migration/v1.9.0).
 
 ## [1.8.5](https://github.com/mbc-net/mbc-cqrs-serverless/releases/tag/v1.8.5) (2026-12-16) {#v185}
 
