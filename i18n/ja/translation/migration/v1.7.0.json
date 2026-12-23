@@ -1,5 +1,5 @@
 {
-  "Migration guide for upgrading to MBC CQRS Serverless v1.7.0, including command admission conditions, test mock updates and the ConditionCheckItem permission.": "MBC CQRS Serverless v1.7.0 へのアップグレードのための移行ガイド。コマンドアドミッション条件、テストモックの更新、ConditionCheckItem 権限を含みます。",
+  "Migration guide for upgrading to MBC CQRS Serverless v1.7.0, including command admission conditions, test mock updates and the ConditionCheckItem permission.": "MBC CQRS Serverless v1.7.0 へのアップグレードのためのマイグレーションガイド。コマンドアドミッション条件、テストモックの更新、ConditionCheckItem 権限を含みます。",
   "Migration Guide: v1.7.0": "マイグレーションガイド: v1.7.0",
   "This guide helps you upgrade from v1.6.x to v1.7.0. Version 1.7.0 adds atomic command admission conditions to `CommandService`. There are no breaking changes at runtime: existing applications behave exactly as before unless they override the new hook. Some unit tests may need a small mock update.": "このガイドは v1.6.x から v1.7.0 へのアップグレードを支援します。バージョン 1.7.0 は `CommandService` に atomic なコマンドアドミッション条件を追加します。実行時の破壊的変更はありません。新しいフックをオーバーライドしない限り、既存のアプリケーションの動作はまったく変わりません。一部のユニットテストでは、モックの小さな更新が必要になる場合があります。",
   "Release Date": "リリース日",
@@ -22,7 +22,7 @@
   "New projects only": "新規プロジェクトのみ",
   "Add the action by hand if you use the hook": "フックを使う場合は手動でアクションを追加する",
   "Pre-Migration Checklist": "移行前チェックリスト",
-  "The project already runs on v1.6.x and Node.js 22 (see the [v1.6.0 migration guide](/docs/migration/v1.6.0))": "プロジェクトがすでに v1.6.x と Node.js 22 で動作している（[v1.6.0 移行ガイド](/docs/migration/v1.6.0)を参照）",
+  "The project already runs on v1.6.x and Node.js 22 (see the [v1.6.0 migration guide](/docs/migration/v1.6.0))": "プロジェクトがすでに v1.6.x と Node.js 22 で動作している（[v1.6.0 マイグレーションガイド](/docs/migration/v1.6.0)を参照）",
   "You know whether your unit tests mock `DynamoDbService` by hand or with `createMock()`": "ユニットテストが `DynamoDbService` を手書きでモックしているか、`createMock()` でモックしているかを把握している",
   "Update Test Mocks": "テストモックの更新",
   "`CommandService` now writes every initial command through `DynamoDbService.putItemWithConditions`. When no checks are returned, the real method calls `putItem`. Check how your tests mock `DynamoDbService`:": "`CommandService` はすべての初回コマンドを `DynamoDbService.putItemWithConditions` 経由で書き込むようになりました。チェックが返されない場合、実際のメソッドは `putItem` を呼びます。テストで `DynamoDbService` をどのようにモックしているかを確認してください:",

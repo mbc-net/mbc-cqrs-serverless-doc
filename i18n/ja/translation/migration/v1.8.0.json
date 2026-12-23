@@ -1,5 +1,5 @@
 {
-  "Migration guide for upgrading to MBC CQRS Serverless v1.8.0, including the master key rules, master copy changes, the controllerAuth guard and per-system access control.": "MBC CQRS Serverless v1.8.0 へのアップグレードのための移行ガイド。マスターのキールール、マスターコピーの変更、controllerAuth ガード、システム単位のアクセス制御を含みます。",
+  "Migration guide for upgrading to MBC CQRS Serverless v1.8.0, including the master key rules, master copy changes, the controllerAuth guard and per-system access control.": "MBC CQRS Serverless v1.8.0 へのアップグレードのためのマイグレーションガイド。マスターのキールール、マスターコピーの変更、controllerAuth ガード、システム単位のアクセス制御を含みます。",
   "Migration Guide: v1.8.0": "マイグレーションガイド: v1.8.0",
   "This guide helps you upgrade from v1.7.x to v1.8.0. Version 1.8.0 changes only the `master` and `survey-template` packages. It adds opt-in access control for master data (the `controllerAuth` guard and a per-system access resolver), and it changes some behavior for every application that uses the master package: key validation, master copy, the unified bulk endpoint and the task parent route.": "このガイドは v1.7.x から v1.8.0 へのアップグレードを支援します。バージョン 1.8.0 で変更されるのは `master` と `survey-template` パッケージのみです。マスターデータに対するオプトインのアクセス制御（`controllerAuth` ガードとシステム単位のアクセスリゾルバー）を追加し、master パッケージを使用するすべてのアプリケーションに対して、キーの検証、マスターコピー、統合バルクエンドポイント、タスク親ルートの動作を一部変更します。",
   "Release Date": "リリース日",
@@ -40,7 +40,7 @@
   "New projects only": "新規プロジェクトのみ",
   "Configure roles for master writes": "マスターの書き込みに必要なロールを設定する",
   "Pre-Migration Checklist": "移行前チェックリスト",
-  "The project already runs on v1.7.x and Node.js 22 (see the [v1.7.0 migration guide](/docs/migration/v1.7.0))": "プロジェクトがすでに v1.7.x と Node.js 22 で動作している（[v1.7.0 移行ガイド](/docs/migration/v1.7.0) を参照）",
+  "The project already runs on v1.7.x and Node.js 22 (see the [v1.7.0 migration guide](/docs/migration/v1.7.0))": "プロジェクトがすでに v1.7.x と Node.js 22 で動作している（[v1.7.0 マイグレーションガイド](/docs/migration/v1.7.0) を参照）",
   "You know which integrations create master settings, master data, or user and group settings, and what values they use as codes, user IDs and group IDs": "マスター設定、マスターデータ、ユーザー設定・グループ設定を作成する連携処理と、それらがコード、ユーザー ID、グループ ID として使用する値を把握している",
   "You know whether your application calls master copy or `POST /api/master-bulk`": "アプリケーションがマスターコピーまたは `POST /api/master-bulk` を呼び出しているかを把握している",
   "Step 1: Update Dependencies": "ステップ1：依存関係の更新",
