@@ -94,7 +94,7 @@ MBC CQRS Serverlessのすべての注目すべき変更がここに記録され�
 
 ### アップグレード時の注意
 
-- サーバー設定を有効にする前に、テナント未選択時は `x-tenant-code` を送信しないクライアントを先にデプロイしてください。名前指定の選択には `common`、common の名前指定と他のテナントの許可付き選択には `common,*` を使用します。[移行ガイド v1.8.2](/docs/migration/v1.8.2)を参照してください。
+- サーバー設定を有効にする前に、テナント未選択時は `x-tenant-code` を送信しないクライアントを先にデプロイしてください。名前指定の選択には `common`、common の名前指定と他のテナントの許可付き選択には `common,*` を使用します。[マイグレーションガイド v1.8.2](/docs/migration/v1.8.2)を参照してください。
 
 ## [1.8.1](https://github.com/mbc-net/mbc-cqrs-serverless/releases/tag/v1.8.1) (2026-11-25) {#v181}
 
@@ -104,7 +104,7 @@ MBC CQRS Serverlessのすべての注目すべき変更がここに記録され�
 
 ### アップグレード時の注意
 
-- 既存のすべての生成済みプロジェクトで、自身のインフラを変更してデプロイする必要があります。パッケージ更新だけではデプロイ済みプールは修正されません。フロントエンドの属性更新を見直し、全ユーザーを監査してください。スタック変更、一時的な CLI 対処、ECS 権限、監査手順は[移行ガイド v1.8.1](/docs/migration/v1.8.1)を参照してください。
+- 既存のすべての生成済みプロジェクトで、自身のインフラを変更してデプロイする必要があります。パッケージ更新だけではデプロイ済みプールは修正されません。フロントエンドの属性更新を見直し、全ユーザーを監査してください。スタック変更、一時的な CLI 対処、ECS 権限、監査手順は[マイグレーションガイド v1.8.1](/docs/migration/v1.8.1)を参照してください。
 
 ## [1.8.0](https://github.com/mbc-net/mbc-cqrs-serverless/releases/tag/v1.8.0) (2026-11-15) {#v180}
 
@@ -146,7 +146,7 @@ MBC CQRS Serverlessのすべての注目すべき変更がここに記録され�
 - `registerAsync` では、静的に指定した `commonTenantCode`、`databaseProvider`、`controllerAuth` オプションが、静的な値が undefined の場合でもファクトリーの返す値を上書きします。これらは静的に渡してください
 - 一覧検索が MySQL で動作するようになったため、dist ファイルから `mode: 'insensitive'` を取り除くパッチ（例: `patch-package`）を当てていたアプリケーションは、そのパッチを削除できます。データベースを検出できなかったという起動時の警告が出る場合は `databaseProvider` を設定してください
 - `controllerAuth` を使用している場合、トークンに `custom:tenant` クレームがなく `x-tenant-code` で共通テナントを指定する呼び出し元は、`commonTenantCode` が環境変数 `COMMON_TENANT_CODES` に含まれていないと 403 になる可能性があります。ベースガードのテナント上書きチェックがこの環境変数を参照するためです。両者を一致させてください
-- アップグレード手順は[移行ガイド v1.8.0](/docs/migration/v1.8.0) を参照してください。
+- アップグレード手順は[マイグレーションガイド v1.8.0](/docs/migration/v1.8.0) を参照してください。
 
 ### ドキュメント
 
@@ -167,7 +167,7 @@ MBC CQRS Serverlessのすべての注目すべき変更がここに記録され�
   - `@golevelup/ts-jest` の `createMock` による自動モックでは、テストは例外を出しませんが、`putItemWithConditions` が自動モックされるため `putItem` に到達せず、`putItem` に対するアサーションが原因の分かりにくい形で失敗します。代わりに `putItemWithConditions` をアサートするか、`putItem` を呼ぶようにスタブしてください。実際の `DynamoDbService` の `putItem` に対するスパイは引き続き動作します。条件が空の場合、`putItemWithConditions` は `putItem` に委譲するためです ([PR #516](https://github.com/mbc-net/mbc-cqrs-serverless/pull/516))
 - フックを使用するには、すべての witness テーブルに `dynamodb:ConditionCheckItem` が必要です。以前の CLI テンプレートから生成したプロジェクトは手動で追加してください
 - トランザクション内のすべての項目は、トランザクションがキャンセルされた場合でも 2 倍の書き込みキャパシティを消費します。同じ witness 項目をチェックする同時実行コマンドは、`TransactionConflict` で互いにキャンセルし合う可能性があります。この競合は DynamoDB サービス上で未計測であり、DynamoDB Local では再現しないため、想定される同時実行数で実環境の負荷テストを行ってください
-- アップグレード手順は[移行ガイド v1.7.0](/docs/migration/v1.7.0) を参照してください。
+- アップグレード手順は[マイグレーションガイド v1.7.0](/docs/migration/v1.7.0) を参照してください。
 
 ## [1.6.0](https://github.com/mbc-net/mbc-cqrs-serverless/releases/tag/v1.6.0) (2026-11-03) {#v160}
 
@@ -186,7 +186,7 @@ MBC CQRS Serverlessのすべての注目すべき変更がここに記録され�
 
 ### ドキュメント
 
-- **mcp-server:** `mbc-migrate` スキルに v1.5.0 → v1.6.0 の移行ガイド（Node.js 22、nodemailer 10 の型）を追加し、互換性マトリックスに Node.js 22 を追加 ([PR #512](https://github.com/mbc-net/mbc-cqrs-serverless/pull/512))
+- **mcp-server:** `mbc-migrate` スキルに v1.5.0 → v1.6.0 のマイグレーションガイド（Node.js 22、nodemailer 10 の型）を追加し、互換性マトリックスに Node.js 22 を追加 ([PR #512](https://github.com/mbc-net/mbc-cqrs-serverless/pull/512))
 
 ## [1.5.0](https://github.com/mbc-net/mbc-cqrs-serverless/releases/tag/v1.5.0) (2026-09-24) {#v150}
 
@@ -207,7 +207,7 @@ MBC CQRS Serverlessのすべての注目すべき変更がここに記録され�
 
 ### ドキュメント
 
-- **mcp-server:** `mbc-migrate` スキルに v1.4.0 → v1.5.0 の移行ガイド（LocalStack → Floci、バケット CORS）を追加し、`mbc-debug` スキルの Floci コマンドを更新 ([PR #506](https://github.com/mbc-net/mbc-cqrs-serverless/pull/506))
+- **mcp-server:** `mbc-migrate` スキルに v1.4.0 → v1.5.0 のマイグレーションガイド（LocalStack → Floci、バケット CORS）を追加し、`mbc-debug` スキルの Floci コマンドを更新 ([PR #506](https://github.com/mbc-net/mbc-cqrs-serverless/pull/506))
 
 ## [1.4.0](https://github.com/mbc-net/mbc-cqrs-serverless/releases/tag/v1.4.0) (2026-08-02) {#v140}
 
@@ -292,7 +292,7 @@ MBC CQRS Serverlessのすべての注目すべき変更がここに記録され�
 ### バグ修正
 
 - **core:** 不正な `custom:groups` クレームを例外ではなく許容（グループロールなしにフェイルクローズ）するようにし、不正なトークンでもリクエストをクラッシュさせず直接ロールのみのチェックに縮退します
-- [移行ガイド v1.3.1](/docs/migration/v1.3.1) でアップグレード手順を確認してください。
+- [マイグレーションガイド v1.3.1](/docs/migration/v1.3.1) でアップグレード手順を確認してください。
 
 ---
 
@@ -310,10 +310,10 @@ MBC CQRS Serverlessのすべての注目すべき変更がここに記録され�
 - **cli:** CDK インフラテンプレート: `Config` 型に `appsyncEvents` と `notificationTransports` を追加 — `EventApi` + `ChannelNamespace` をプロビジョニングし、Lambda/ECS に `NOTIFICATION_TRANSPORTS`、`APPSYNC_EVENTS_ENDPOINT`、`APPSYNC_EVENTS_NAMESPACE` を注入、`grantPublish()` で `appsync:EventPublish` IAM 権限を自動付与
 - **mcp-server:** v1.3.0 向けスキルとアナライザーを更新 ([PR #436](https://github.com/mbc-net/mbc-cqrs-serverless/pull/436))
   - AP026 アンチパターン検出器を追加: `INotificationTransport` 実装クラスに `@NotificationTransport` と `@Injectable` を二重指定するケース
-  - `mbc-migrate` スキル: v1.3.0 移行ガイドおよびバージョン互換性テーブルを更新
+  - `mbc-migrate` スキル: v1.3.0 マイグレーションガイドおよびバージョン互換性テーブルを更新
   - `mbc-generate` スキル: カスタム通知トランスポートのコード生成テンプレートを追加
   - `mbc-review` スキル: チェックリストに AP026 を追加
-- [移行ガイド v1.3.0](/docs/migration/v1.3.0) でアップグレード手順を確認してください。
+- [マイグレーションガイド v1.3.0](/docs/migration/v1.3.0) でアップグレード手順を確認してください。
 
 ---
 
