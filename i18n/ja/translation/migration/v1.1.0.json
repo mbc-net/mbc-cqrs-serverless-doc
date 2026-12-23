@@ -62,7 +62,7 @@
   "normalized to lowercase": "小文字に正規化",
   "If your existing data uses uppercase tenant codes in partition keys, queries will fail to find that data.": "既存のデータがパーティションキーで大文字のテナントコードを使用している場合、クエリはそのデータを見つけられません。",
   "Migration Strategy": "移行戦略",
-  "See the detailed migration guide:": "詳細な移行ガイドを参照：",
+  "See the detailed migration guide:": "詳細なマイグレーションガイドを参照：",
   "Tenant Code Normalization Migration": "テナントコード正規化移行",
   "Key options:": "主なオプション：",
   "Strategy 1: Update DynamoDB Data": "戦略1: DynamoDBデータを更新",

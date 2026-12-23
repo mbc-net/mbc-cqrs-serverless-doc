@@ -37,7 +37,7 @@ const userPoolClient = new cdk.aws_cognito.UserPoolClient(this, 'apigw-client', 
 :::warning 既知の問題（v1.8.1 で修正）
 v1.8.1 より前の CLI テンプレートは `writeAttributes` を省略していたため、ログイン済みユーザーは自身のアクセストークンで認可属性を書き換え、ロールの追加、テナントの変更、特権グループへの参加ができました。修正はテンプレートのみが対象です。既存プロジェクトでは自身のスタックを変更してデプロイし、フロントエンドの更新処理を見直し、全ユーザーを監査してください。パッケージ更新だけでは不十分です。
 
-ECS の権限、一時対処、監査手順は[変更履歴 v1.8.1](/docs/changelog#v181)と[移行ガイド v1.8.1](/docs/migration/v1.8.1)を参照してください。
+ECS の権限、一時対処、監査手順は[変更履歴 v1.8.1](/docs/changelog#v181)と[マイグレーションガイド v1.8.1](/docs/migration/v1.8.1)を参照してください。
 :::
 
 ## 認可 {#authorization}
@@ -242,7 +242,7 @@ EXPLICIT_TENANT_SELECTION_CODES=common,*
 このオプトインは `COMMON_TENANT_CODES`（既定 `common`）と `CROSS_TENANT_ROLES`（既定 `system_admin`）とは独立しており、既定値は変わりません。カスタムガードとパッケージ固有のポリシーも適用されます。特に master パッケージのオプションのアクセスポリシーは、core が選択を許可しても、ホームテナントがない呼び出し元による common 以外へのアクセスを独立して拒否する場合があります。
 
 :::info バージョン情報
-明示的なテナント選択は[バージョン 1.8.2](/docs/changelog#v182)で追加されました。[移行ガイド v1.8.2](/docs/migration/v1.8.2)、[環境変数設定](/docs/environment-variables#explicit-tenant-selection)、[コンテキストヘルパー](/docs/helpers#explicit-tenant-context)を参照してください。
+明示的なテナント選択は[バージョン 1.8.2](/docs/changelog#v182)で追加されました。[マイグレーションガイド v1.8.2](/docs/migration/v1.8.2)、[環境変数設定](/docs/environment-variables#explicit-tenant-selection)、[コンテキストヘルパー](/docs/helpers#explicit-tenant-context)を参照してください。
 :::
 
 ## テナント検証 {#tenant-verification}
