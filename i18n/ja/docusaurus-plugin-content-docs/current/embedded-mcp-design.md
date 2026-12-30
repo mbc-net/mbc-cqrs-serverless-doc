@@ -5,7 +5,7 @@ description: CQRS のクエリを選んで MCP クライアントに公開する
 # アプリへの MCP サーバー組み込み（設計案）
 
 :::info 設計状況
-パッケージ名と API は仮称です。最初の用途は、サポート担当者が対象プロジェクトの公開済み手順を検索し、出典を示して回答することです。
+実験的なパッケージ `@mbc-cqrs-serverless/mcp` で、この提案の最初の部分を実装しました。`local` 公開、読み取りツール、PAT 用にアプリが実装する `AccessTokenPrincipalProvider` インターフェースです。`cloudfront` と `private-rest-api` の公開方式、CORS の処理など、この提案のそれ以外の部分はまだ実装しておらず、API は変わる可能性があります。不正なツールがあると起動を拒否せず 503 を返すなど、この提案と異なる点はパッケージの [README](https://github.com/mbc-net/mbc-cqrs-serverless/tree/develop/packages/mcp) に記載しています。最初の用途は、サポート担当者が対象プロジェクトの公開済み手順を検索し、出典を示して回答することです。
 :::
 
 本提案は、稼働中のアプリのデータを MCP クライアントに公開するものです。開発者の端末で動作し、フレームワーク文書の参照・コード生成・プロジェクト解析を提供する[開発者向け MCP サーバー](/docs/mcp-server)（`@mbc-cqrs-serverless/mcp-server`）とは目的が異なります。
