@@ -130,7 +130,7 @@ description: {{Track all notable changes, new features, and bug fixes in MBC CQR
 
 ### {{Bug Fixes}}
 
-- **master:** {{Master copy now reads data from the source setting's tenant. It used to read from a hard-coded `meltec` tenant}} ([PR #518](https://github.com/mbc-net/mbc-cqrs-serverless/pull/518))
+- **master:** {{Master copy now reads data from the source setting's tenant. It used to read from a hard-coded tenant}} ([PR #518](https://github.com/mbc-net/mbc-cqrs-serverless/pull/518))
 - **master:** {{Master copy now copies sequences. Both keys used to be built from the target tenant, so nothing was ever copied. A target sequence behind the source jumps to the source's value; the write is conditional, so a target that issued numbers in the meantime is never moved back}} ([PR #518](https://github.com/mbc-net/mbc-cqrs-serverless/pull/518))
 - **master, survey-template:** {{Name, code and keyword searches failed on MySQL, the default database of `mbc new`, because they always sent the PostgreSQL-only `mode: 'insensitive'`. The setting description search used a JSON path that fit neither database; it now uses `['description']` on PostgreSQL and `'$.description'` on MySQL}} ([{{See Details}}](/docs/master#database-provider)) ([PR #518](https://github.com/mbc-net/mbc-cqrs-serverless/pull/518))
 - **master:** {{A setting update that omits `settingValue` no longer clears the setting's attributes, one that omits `name` keeps the name, and a master data update that omits `seq` keeps it}} ([PR #518](https://github.com/mbc-net/mbc-cqrs-serverless/pull/518))

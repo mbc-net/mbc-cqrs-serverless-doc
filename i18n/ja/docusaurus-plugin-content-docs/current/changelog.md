@@ -130,7 +130,7 @@ MBC CQRS Serverlessのすべての注目すべき変更がここに記録され�
 
 ### バグ修正
 
-- **master:** マスターコピーがソース設定のテナントからデータを読むようになりました。以前はハードコードされた `meltec` テナントから読んでいました ([PR #518](https://github.com/mbc-net/mbc-cqrs-serverless/pull/518))
+- **master:** マスターコピーがソース設定のテナントからデータを読むようになりました。以前はハードコードされたテナントから読んでいました ([PR #518](https://github.com/mbc-net/mbc-cqrs-serverless/pull/518))
 - **master:** マスターコピーがシーケンスをコピーするようになりました。以前は両方のキーがコピー先テナントから組み立てられていたため、何もコピーされませんでした。ソースより遅れているコピー先のシーケンスはソースの値まで進みます。書き込みは条件付きのため、その間に採番したコピー先が巻き戻されることはありません ([PR #518](https://github.com/mbc-net/mbc-cqrs-serverless/pull/518))
 - **master, survey-template:** MySQL（`mbc new` のデフォルトデータベース）で、名前・コード・キーワード検索が失敗していました。PostgreSQL 専用の `mode: 'insensitive'` を常に送っていたためです。設定の description 検索はどちらのデータベースにも合わない JSON パスを使っていましたが、PostgreSQL では `['description']`、MySQL では `'$.description'` を使うようになりました ([詳細を見る](/docs/master#database-provider)) ([PR #518](https://github.com/mbc-net/mbc-cqrs-serverless/pull/518))
 - **master:** `settingValue` を省略した設定の更新で設定の attributes がクリアされなくなり、`name` を省略した場合は名前を保持し、`seq` を省略したマスターデータの更新は `seq` を保持します ([PR #518](https://github.com/mbc-net/mbc-cqrs-serverless/pull/518))

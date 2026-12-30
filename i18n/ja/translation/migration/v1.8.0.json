@@ -82,7 +82,7 @@
   "The same rule applies to `MasterSettingService.updateSetting`/`deleteSetting` and `MasterDataService.update`/`delete`.": "同じルールが `MasterSettingService.updateSetting`/`deleteSetting` と `MasterDataService.update`/`delete` にも適用されます。",
   "Step 4: Review Master Copy": "ステップ 4: マスターコピーを確認する",
   "Two fixes change the result of master copy for every application:": "2 つの修正により、すべてのアプリケーションでマスターコピーの結果が変わります:",
-  "Copy now reads data from the source setting's tenant. It used to read from a hard-coded `meltec` tenant.": "コピーはコピー元の設定のテナントからデータを読み取るようになりました。以前はハードコードされた `meltec` テナントから読み取っていました。",
+  "Copy now reads data from the source setting's tenant. It used to read from a hard-coded tenant.": "コピーはコピー元の設定のテナントからデータを読み取るようになりました。以前はハードコードされたテナントから読み取っていました。",
   "Copy now copies sequences. A target sequence behind the source jumps to the source's value. The write is conditional, so a target that issued numbers in the meantime is never moved back.": "コピーはシーケンスもコピーするようになりました。コピー元より遅れているコピー先のシーケンスは、コピー元の値まで進みます。書き込みは条件付きのため、その間に採番したコピー先が巻き戻されることはありません。",
   "Copy is also restricted:": "コピーには次の制限も加わりました:",
   "With `controllerAuth` set, `POST /api/master-setting/copy` requires `system_admin` regardless of `controllerAuth.write`.": "`controllerAuth` を設定している場合、`POST /api/master-setting/copy` には `controllerAuth.write` に関係なく `system_admin` が必要です。",
