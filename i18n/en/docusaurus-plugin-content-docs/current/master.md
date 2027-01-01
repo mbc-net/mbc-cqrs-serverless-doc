@@ -525,7 +525,7 @@ Data copy modes (used when copyType is DATA_ONLY or BOTH):
 With `controllerAuth` or an access resolver, copy requires `system_admin` (see [Master Copy Access](#master-copy-access)).
 
 :::warning Known Issue (Fixed in v1.8.0)
-In versions prior to v1.8.0, master copy read data from a hard-coded `meltec` tenant instead of the source setting's tenant, and never copied sequences because both keys were built from the target tenant. Since v1.8.0 copy reads the source tenant and copies sequences: a target sequence behind the source jumps to the source's value, and a target that issued numbers in the meantime is never moved back.
+In versions prior to v1.8.0, master copy read data from a hard-coded tenant instead of the source setting's tenant, and never copied sequences because both keys were built from the target tenant. Since v1.8.0 copy reads the source tenant and copies sequences: a target sequence behind the source jumps to the source's value, and a target that issued numbers in the meantime is never moved back.
 
 See also: [Changelog v1.8.0](/docs/changelog#v180)
 :::
