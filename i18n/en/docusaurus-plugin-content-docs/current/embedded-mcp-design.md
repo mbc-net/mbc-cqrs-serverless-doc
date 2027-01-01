@@ -387,6 +387,8 @@ The first phase supports MCP revision 2026-07-28 only. This revision has no prot
 
 Supporting clients that only speak revision 2025-11-25 or earlier would require sessions and additional CORS headers. That is out of scope for the first phase.
 
+SDK assessment for the first phase: `@modelcontextprotocol/server` 2.6.0 was tested against these rules. Its HTTP handler, `createMcpHandler`, does not return the statuses above. It answers a call to an unregistered tool with HTTP 200 and `-32602`, `initialize` with revision 2026-07-28 headers with 400 and `-32020`, and a request method sent without `id` with 202, and it performs no authentication. The module therefore implements the HTTP pipeline itself. It uses the SDK's exported `classifyInboundRequest` for the JSON-RPC shape, protocol-era and `params._meta` envelope checks, and the SDK's request schemas for `params`. The module itself rejects batches and response objects, checks the protocol headers, including `Mcp-Name`, against the body fields that are present and well formed, and resolves the method. It applies each classifier result at the matching check, so the order and the errors stay as listed above. A header value is compared as sent unless it uses the `=?base64?…?=` form, which the module decodes first. Contract tests cover every rule above and every row of the table in [Request handling](#request-handling), so an SDK upgrade that changes a result fails the build.
+
 ## Deployment on AWS {#deployment}
 
 ### CORS {#cors}
