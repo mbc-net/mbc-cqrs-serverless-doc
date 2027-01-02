@@ -41,7 +41,8 @@
     "typescript": "~5.5.2"
   },
   "overrides": {
-    "serialize-javascript": "^7.0.7"
+    "serialize-javascript": "^7.0.7",
+    "mermaid": "^11.16.1"
   },
   "browserslist": {
     "production": [
